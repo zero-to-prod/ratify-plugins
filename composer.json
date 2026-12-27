@@ -1,14 +1,14 @@
 {
-  "name": "zero-to-prod/:slug",
-  "description": ":description",
+  "name": "zero-to-prod/ratify-plugins",
+  "description": "Plugins for the ratify verification framework",
   "license": "MIT",
   "type": "library",
   "keywords": [
     "zero-to-prod",
-    ":slug"
+    "ratify-plugins"
   ],
   "readme": "./README.md",
-  "time": ":time",
+  "time": "2026-12-27",
   "authors": [
     {
       "name": "David Smith",
@@ -17,13 +17,13 @@
       "role": "maintainer"
     }
   ],
-  "homepage": "https://github.com/zero-to-prod/:slug",
+  "homepage": "https://github.com/zero-to-prod/ratify-plugins",
   "support": {
     "email": "dave0016@gmail.com",
-    "issues": "https://github.com/zero-to-prod/:slug/issues",
-    "source": "https://github.com/zero-to-prod/:slug",
-    "docs": "https://zero-to-prod.github.io/:slug/",
-    "security": "https://github.com/zero-to-prod/:slug/blob/main/SECURITY.md"
+    "issues": "https://github.com/zero-to-prod/ratify-plugins/issues",
+    "source": "https://github.com/zero-to-prod/ratify-plugins",
+    "docs": "https://zero-to-prod.github.io/ratify-plugins/",
+    "security": "https://github.com/zero-to-prod/ratify-plugins/blob/main/SECURITY.md"
   },
   "funding": [
     {
@@ -32,7 +32,7 @@
     }
   ],
   "require": {
-    "php": ">=7.1",
+    "php": ">=8.4",
     "zero-to-prod/package-helper": "^1.1.3"
   },
   "require-dev": {
@@ -40,7 +40,7 @@
   },
   "autoload": {
     "psr-4": {
-      "Zerotoprod\\:namespace\\": "src/"
+      "Zerotoprod\\RatifyPlugins\\": "src/"
     }
   },
   "autoload-dev": {
@@ -49,6 +49,6 @@
     }
   },
   "bin": [
-    "bin/:slug"
+    "bin/zero-to-prod-ratify-plugins"
   ]
 }
