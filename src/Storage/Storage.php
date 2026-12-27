@@ -27,7 +27,8 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Scalar\InterpolatedString;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Contribution;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanService;
 use Zerotoprod\RatifyPlugins\TypedArgument\TypedArgument;
@@ -39,7 +40,7 @@ use Zerotoprod\RatifyPlugins\TypedArgument\TypedArgument;
  *
  * @phpstan-type Entry array{keyEnum?: class-string|null, keysChecked?: string, valuesFrom?: list<BackedEnum|string>, valueCalls?: array<string, int|'values'>, begins?: array<class-string, list<string>>, readReturns?: list<string>, writeReturns?: list<string>, forbiddenMethods?: list<string>, facades?: list<string>, classes?: list<string>, functions?: list<string>, accessors?: array<string, list<string>>, writers?: array<string, list<string>>, readMethods?: list<string>, keyedMethods?: list<string>, keylessMethods?: list<string>}
  */
-final readonly class Storage implements Plugin
+final readonly class Storage implements Preset
 {
     /** What signs in or out, which writes to the session. */
     private const array signing = ['attempt', 'attemptWhen', 'login', 'loginUsingId', 'logout', 'logoutCurrentDevice', 'logoutOtherDevices'];
@@ -152,7 +153,7 @@ final readonly class Storage implements Plugin
         $this->stores = self::merged(self::stores, $stores);
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [
             new PhpStanService(StoreCalls::class, ['stores' => array_map(fn (array $entry): array => array_diff_key($entry, ['valuesFrom' => 1, 'valueCalls' => 1]), $this->stores), 'optional' => self::optional]),
@@ -164,7 +165,7 @@ final readonly class Storage implements Plugin
      * Each store has rules of its own, which an exemption may name, and none for what it does not say.
      *
      * @param  Entry  $entry
-     * @return list<Plugin>
+     * @return list<Preset|Contribution>
      */
     private function rulesOf(string $name, array $entry): array
     {

@@ -4,15 +4,14 @@ namespace Zerotoprod\RatifyPlugins\PhpStan;
 
 use BackedEnum;
 use InvalidArgumentException;
+use JsonSerializable;
 use PhpParser\Node;
 use Zerotoprod\Ratify\Contribution;
-use Zerotoprod\RatifyPlugins\Leaf;
+use Zerotoprod\Ratify\Exclusion;
 
 /** A check that is on, where it applies, and what its errors say. A folder is given by its case, and becomes the name of its layer. */
-final readonly class PhpStanRule implements Contribution
+final readonly class PhpStanRule implements Contribution, JsonSerializable
 {
-    use Leaf;
-
     /**
      * @param  class-string<FileCheck|NodeCheck<covariant Node>>  $class
      * @param  array<string, mixed>  $options  the arguments of its constructor, by name
@@ -58,5 +57,11 @@ final readonly class PhpStanRule implements Contribution
     public function settings(): array
     {
         return [...array_filter(['tip' => $this->tip, 'in' => $this->in, 'except' => $this->except, 'identifier' => $this->identifier]), ...$this->options];
+    }
+
+    /** @return array<string, mixed> what it says, with what it leaves out as that, so that leaving out more shows as weaker */
+    public function jsonSerialize(): array
+    {
+        return [...$this->settings(), 'except' => new Exclusion($this->except), 'needs' => $this->needs, 'mustExist' => $this->mustExist];
     }
 }

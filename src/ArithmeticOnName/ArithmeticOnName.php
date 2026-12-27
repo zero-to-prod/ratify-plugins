@@ -4,11 +4,11 @@ namespace Zerotoprod\RatifyPlugins\ArithmeticOnName;
 
 use BackedEnum;
 use InvalidArgumentException;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** What has one of these names is counted by a class of the project, not where it is read. Register one for each kind of name. */
-final readonly class ArithmeticOnName implements Plugin
+final readonly class ArithmeticOnName implements Preset
 {
     /** What counts. `+` and `-` are also `++`, `--`, `+=` and `-=`. */
     private const array operators = ['+', '-', '*', '/', '%', '**'];
@@ -42,7 +42,7 @@ final readonly class ArithmeticOnName implements Plugin
         in_array($operand, self::operands, true) || throw new InvalidArgumentException("$name has $operand as its operand, which is none of ".implode(', ', self::operands).'.');
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         $given = array_filter([
             'operators' => $this->operators === ['+', '-'] ? [] : $this->operators, 'operand' => $this->operand === 'literal' ? null : $this->operand,

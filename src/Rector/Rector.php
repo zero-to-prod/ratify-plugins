@@ -8,24 +8,23 @@ use Rector\Configuration\RectorConfigBuilder;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
 use Rector\Contract\Rector\RectorInterface;
 use Zerotoprod\Ratify\Adapter;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Bound;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Expectations as Expected;
+use Zerotoprod\Ratify\Fixer;
 use Zerotoprod\Ratify\OwnsRules;
-use Zerotoprod\Ratify\Resolution;
-use Zerotoprod\Ratify\Rule;
-use Zerotoprod\Ratify\Shape;
-use Zerotoprod\RatifyPlugins\Leaf;
+use Zerotoprod\Ratify\Paths;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Subject;
+use Zerotoprod\RatifyPlugins\Found;
 
 /**
  * Rector, which writes what it can of the rules that are to be fixed. rector.php returns what configure() does.
  *
  * @phpstan-import-type Written from FolderShapeRector
  */
-final readonly class Rector implements Adapter, OwnsRules
+final readonly class Rector implements Adapter, Fixer, OwnsRules
 {
-    use Leaf;
-
     /** @param  list<string>  $paths  from the root */
     public function __construct(private array $paths) {}
 
@@ -34,45 +33,54 @@ final readonly class Rector implements Adapter, OwnsRules
         return 'rector';
     }
 
-    public function settings(Architecture $Architecture): array
+    public function settings(Ratify $Ratify): array
     {
-        return ['paths' => $this->paths, 'rules' => self::rules($Architecture), 'sets' => self::sets($Architecture)];
+        return ['paths' => $this->paths];
     }
 
     public function reads(): array
     {
-        return [RectorRule::class, RectorSet::class, Rule::class, Shape::class];
+        return [RectorRule::class, RectorSet::class];
     }
 
     /**
-     * It checks only what no other tool does, and only where it writes. What it writes of the rest it does not claim, as it says
-     * nothing of what it leaves alone.
+     * What it says that it checks is what no other tool does: a dry run of it fails for what it would write. configure()
+     * refuses one that is not to be fixed, as nothing would then check it.
      */
-    public function supports(Rule $Rule, Expectation $Expectation): bool
+    public function supports(Expectation $Expectation, Ratify $Ratify): bool
     {
-        return $Rule->fix && ($Expectation instanceof Expected\ParametersInjected || $Expectation instanceof Expected\ParametersOrdered);
+        return $Expectation instanceof Expected\ParametersInjected || $Expectation instanceof Expected\ParametersOrdered;
     }
 
-    public function exclusions(): array
+    public function fixes(Expectation $Expectation, Ratify $Ratify): bool
     {
-        return [];
+        return $Expectation instanceof Expected\IsFinal || $Expectation instanceof Expected\IsReadonly
+            || $Expectation instanceof Expected\UsesTraits || $Expectation instanceof Expected\HasAttributes
+            || $this->supports($Expectation, $Ratify);
     }
 
-    public function owns(string $rule, Architecture $Architecture): bool
+    public function reaches(string $path): bool
+    {
+        return new Paths($this->paths)->reach($path);
+    }
+
+    public function owns(string $rule, Ratify $Ratify): bool
     {
         return is_a($rule, RectorInterface::class, true);
     }
 
-    /** @throws InvalidArgumentException when a rule that takes no configuration has one */
-    public function configure(Architecture $Architecture): RectorConfigBuilder
+    /** @throws InvalidArgumentException when a rule that takes no configuration has one, or what only Rector checks is not to be fixed */
+    public function configure(Ratify $Ratify): RectorConfigBuilder
     {
-        $rules = self::rules($Architecture);
+        $unfixed = array_find($Ratify->checks($this)->bounds, fn (Bound $Bound): bool => ! $Bound->fix);
+        $unfixed === null || throw new InvalidArgumentException("Nothing checks $unfixed->rule, as only Rector does, by fixing it, and it is not to be fixed.");
+        $rules = self::rules($Ratify);
         $RectorConfigBuilder = RectorConfig::configure()
-            ->withPaths(array_map(fn (string $path): string => "$Architecture->root/$path", $this->paths))
-            ->withSkip($this->skip($Architecture))
+            ->withPaths(array_map(fn (string $path): string => "$Ratify->root/$path", $this->paths))
+            ->withSkip($this->skip($Ratify))
             ->withRules(array_keys(array_filter($rules, fn (array $configuration): bool => $configuration === [])))
-            ->withSets(self::sets($Architecture));
-        $classes = $this->classes($Architecture);
+            ->withSets(self::sets($Ratify));
+        $classes = $this->classes($Ratify);
 
         if ($classes !== []) {
             $RectorConfigBuilder->withConfiguredRule(FolderShapeRector::class, [FolderShapeRector::CLASSES => $classes]);
@@ -87,21 +95,16 @@ final readonly class Rector implements Adapter, OwnsRules
     }
 
     /**
-     * What FolderShapeRector takes as its CLASSES: what each class is asked by the rules that are to be fixed, without what a
-     * `rule:` exemption takes out.
+     * What FolderShapeRector takes as its CLASSES: what each class is asked that is to be fixed, without what is exempt.
      *
      * @return array<string, Written>
      */
-    public function classes(Architecture $Architecture): array
+    public function classes(Ratify $Ratify): array
     {
-        $Resolution = new Resolution(
-            array_values(array_filter($Architecture->allRules(), fn (Rule $Rule): bool => $Rule->fix)),
-            $Architecture->Subjects->all(),
-            $Architecture->exemptedRules(),
-        );
+        $bounds = array_merge([], ...array_map(fn (Subject $Subject): array => $Ratify->fixesFor($this, $Subject), $Ratify->Subjects->all()));
         $classes = [];
 
-        foreach ($Resolution->bound() as $Bound) {
+        foreach ($bounds as $Bound) {
             $class = $Bound->Subject->class;
             $Expectation = $Bound->Expectation;
 
@@ -118,19 +121,19 @@ final readonly class Rector implements Adapter, OwnsRules
             }
 
             if ($Expectation instanceof Expected\UsesTraits) {
-                $classes[$class]['traits'] = self::joined($classes[$class]['traits'] ?? [], $Expectation->classes);
+                $classes[$class]['traits'] = self::joined($classes[$class]['traits'] ?? [], $Expectation->values);
             }
 
             if ($Expectation instanceof Expected\HasAttributes) {
-                $classes[$class]['attributes'] = self::joined($classes[$class]['attributes'] ?? [], $Expectation->classes);
+                $classes[$class]['attributes'] = self::joined($classes[$class]['attributes'] ?? [], $Expectation->values);
             }
 
             if ($Expectation instanceof Expected\ParametersInjected) {
-                $classes[$class]['parameters']['inject'] = [...$classes[$class]['parameters']['inject'] ?? [], ...$Expectation->inject];
+                $classes[$class]['parameters']['inject'] = [...$classes[$class]['parameters']['inject'] ?? [], ...$Expectation->values];
             }
 
             if ($Expectation instanceof Expected\ParametersOrdered) {
-                $classes[$class]['parameters']['order'] = self::joined($classes[$class]['parameters']['order'] ?? [], $Expectation->attributes);
+                $classes[$class]['parameters']['order'] = self::joined($classes[$class]['parameters']['order'] ?? [], $Expectation->values);
             }
         }
 
@@ -153,17 +156,23 @@ final readonly class Rector implements Adapter, OwnsRules
     }
 
     /** @return array<int|string, string|list<string>> what is planted, and the paths that each rule is off in */
-    public function skip(Architecture $Architecture): array
+    public function skip(Ratify $Ratify): array
     {
-        return [...array_merge([], ...array_map($Architecture->paths(...), $Architecture->planted)), ...$Architecture->exempt($this)];
+        $exempt = [];
+
+        foreach ($Ratify->off($this) as $Off) {
+            $exempt[$Off->rule][] = "$Ratify->root/$Off->path";
+        }
+
+        return [...array_map(fn (string $path): string => "$Ratify->root/$path", Found::planted($Ratify)), ...$exempt];
     }
 
     /** @return array<class-string<RectorInterface>, array<array-key, mixed>> the configuration of each */
-    private static function rules(Architecture $Architecture): array
+    private static function rules(Ratify $Ratify): array
     {
         $rules = [];
 
-        foreach ($Architecture->PluginSet->read(RectorRule::class) as $RectorRule) {
+        foreach ($Ratify->read(RectorRule::class) as $RectorRule) {
             $rules[$RectorRule->class] = $RectorRule->configuration;
         }
 
@@ -171,8 +180,8 @@ final readonly class Rector implements Adapter, OwnsRules
     }
 
     /** @return list<string> */
-    private static function sets(Architecture $Architecture): array
+    private static function sets(Ratify $Ratify): array
     {
-        return array_map(fn (RectorSet $RectorSet): string => $RectorSet->file, $Architecture->PluginSet->read(RectorSet::class));
+        return array_map(fn (RectorSet $RectorSet): string => $RectorSet->file, $Ratify->read(RectorSet::class));
     }
 }

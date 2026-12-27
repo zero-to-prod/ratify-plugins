@@ -20,16 +20,15 @@ const withoutMissing = <<<'PHP'
             str_starts_with($class, $prefix) && throw new LogicException("It loads $class, which is not installed.");
         }
     }, prepend: true);
-    enum MissingToolLayer: string {}
     PHP;
 
 /**
  * @param  list<string>  $missing  the namespaces of what is not installed
- * @param  string  $definition  code that gives the Architecture
+ * @param  string  $definition  code that gives the Ratify
  */
 function loadsWithout(array $missing, string $definition): string
 {
-    $code = withoutMissing."\n\$Architecture = $definition;\njson_encode(\$Architecture, JSON_THROW_ON_ERROR);\necho 'loaded';";
+    $code = withoutMissing."\n\$Ratify = $definition;\njson_encode(\$Ratify, JSON_THROW_ON_ERROR);\necho 'loaded';";
     $Process = new Process([PHP_BINARY, '-r', $code, '--', Project::root(), implode(',', $missing)], timeout: 60);
     $Process->run();
 
@@ -41,7 +40,7 @@ function definitionOf(string ...$plugins): string
 {
     $registered = implode(', ', array_map(fn (string $plugin): string => "new Zerotoprod\\RatifyPlugins\\$plugin", $plugins));
 
-    return "new Zerotoprod\\Ratify\\Architecture(\"\$root/tests/Project\", MissingToolLayer::class, 'Acme\\Fixture', 'app', plugins: [$registered])";
+    return "new Zerotoprod\\Ratify\\Ratify(\"\$root/tests/Project\", [$registered], ['Acme\\\\Fixture' => 'app'])";
 }
 
 it('loads without a tool that it does not register', function (array $missing, string $definition) {
@@ -53,11 +52,11 @@ it('loads without a tool that it does not register', function (array $missing, s
     'Pest' => [['Pest\\', 'PHPUnit\\'], definitionOf("PhpStan\PhpStan(9, ['app'])", "Rector\Rector(['app'])", "Pint\Pint('laravel')", "ForbiddenCode\ForbiddenCode('todo', message: 'No.', comments: '/TODO/')")],
     'Pint' => [['Laravel\\Pint\\', 'PhpCsFixer\\'], definitionOf('PestArch\PestArch', "PhpStan\PhpStan(9, ['app'])", "Rector\Rector(['app'])")],
     // It registers a plugin of each kind, and names many of the classes of these.
-    'Laravel' => [['Illuminate\\', 'Laravel\\', 'Orchestra\\'], 'require "$root/tests/Project/architecture.php"'],
-    'Inertia' => [['Inertia\\'], 'require "$root/tests/Project/architecture.php"'],
-    'the DataModel packages' => [['Zerotoprod\\DataModel\\', 'ZeroToProd\\DbModel\\'], 'require "$root/tests/Project/architecture.php"'],
+    'Laravel' => [['Illuminate\\', 'Laravel\\', 'Orchestra\\'], 'require "$root/tests/Project/ratify.php"'],
+    'Inertia' => [['Inertia\\'], 'require "$root/tests/Project/ratify.php"'],
+    'the DataModel packages' => [['Zerotoprod\\DataModel\\', 'ZeroToProd\\DbModel\\'], 'require "$root/tests/Project/ratify.php"'],
 ]);
 
 it('sees that something missing is loaded', function () {
-    expect(loadsWithout(['Pest\\'], definitionOf('PestArch\PestArch').'->plugin(Pest\Arch\Support\Composer::userNamespaces()[0])'))->toContain('It loads Pest\Arch\Support\Composer');
+    expect(loadsWithout(['Pest\\'], definitionOf('PestArch\PestArch').'->tool(Pest\Arch\Support\Composer::userNamespaces()[0])'))->toContain('It loads Pest\Arch\Support\Composer');
 });

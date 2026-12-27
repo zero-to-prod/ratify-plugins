@@ -4,7 +4,7 @@ namespace Zerotoprod\RatifyPlugins\ApiCall;
 
 use BackedEnum;
 use Psr\Http\Message\StreamInterface;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\ClassRole;
 use Zerotoprod\RatifyPlugins\PhpStan\LayerRole;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
@@ -14,7 +14,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
  *
  * What else a call may name, such as no other call and nothing from the container, is for the `mayUse` and `usedOnlyBy` of its folder to say.
  */
-final readonly class ApiCall implements Plugin
+final readonly class ApiCall implements Preset
 {
     /**
      * The role `dataModel`, which the plugin DataModels brings, is optional. Without it, what a call takes and returns is not checked.
@@ -35,7 +35,7 @@ final readonly class ApiCall implements Plugin
         private ?string $tip = null,
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [
             new LayerRole('calls', $this->calls),

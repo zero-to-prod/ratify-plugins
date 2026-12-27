@@ -3,7 +3,7 @@
 use Tests\PhpStan\AllRules;
 use Tests\PhpStan\FixtureRuleTestCase;
 use Tests\Project\Layer;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\ModelConstruction\ModelConstruction;
 use Zerotoprod\RatifyPlugins\ModelConstruction\ModelConstructionRule;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
@@ -58,12 +58,12 @@ it('refuses what it does not know', function (string $argument, string $variable
 /** @return array<string, mixed> what PHPStan is told of a rule for the layer, in the project of the fixtures */
 function configFor(BackedEnum|string $layer): array
 {
-    $Architecture = new Architecture(FixtureRuleTestCase::root(), Layer::class, 'Acme\Fixture', 'app', plugins: [
-        new PhpStan(level: 0, paths: ['app']),
+    $Ratify = new Ratify(FixtureRuleTestCase::root(), [
+        new PhpStan(level: 0, paths: ['app'], layers: Layer::class),
         new ModelConstruction('one', layer: $layer, builders: ['from'], argument: 'never', message: 'No.'),
-    ]);
+    ], ['Acme\Fixture' => 'app']);
 
-    return $Architecture->plugin(PhpStan::class)->config($Architecture);
+    return $Ratify->tool(PhpStan::class)->config($Ratify);
 }
 
 it('refuses a layer that is not there', function (string $layer, string $message) {

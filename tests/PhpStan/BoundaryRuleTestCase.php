@@ -8,7 +8,7 @@ use PHPStan\Rules\Rule;
 use PHPStan\Testing\RuleTestCase;
 use ReflectionMethod;
 use Tests\Project;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PhpStan\FileCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
@@ -46,9 +46,9 @@ class BoundaryRuleTestCase extends RuleTestCase
     }
 
     /** The definition that configures the rules. Override it to test them as another project sets them up. */
-    protected static function architecture(): Architecture
+    protected static function definition(): Ratify
     {
-        return Architecture::load(Project::root().'/architecture.php');
+        return Ratify::load(Project::root().'/ratify.php');
     }
 
     public static function getAdditionalConfigFiles(): array
@@ -56,12 +56,12 @@ class BoundaryRuleTestCase extends RuleTestCase
         $root = Project::root();
 
         // Pest makes a class for each file, so the class that runs would not do.
-        $definedIn = new ReflectionMethod(static::class, 'architecture')->class;
+        $definedIn = new ReflectionMethod(static::class, 'definition')->class;
 
         if (! isset(self::$settings[$definedIn])) {
-            $Architecture = static::architecture();
+            $Ratify = static::definition();
             // Without the exemptions, which would turn rules off for the fixtures.
-            self::$settings[$definedIn] = $Architecture->plugin(PhpStan::class)->file($Architecture, exemptions: false);
+            self::$settings[$definedIn] = $Ratify->tool(PhpStan::class)->file($Ratify, exemptions: false);
         }
 
         return ["$root/vendor/larastan/larastan/extension.neon", self::$settings[$definedIn]];

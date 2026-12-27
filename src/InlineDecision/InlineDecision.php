@@ -6,11 +6,11 @@ use BackedEnum;
 use DateTimeInterface;
 use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** Actions and controllers branch on answers, and leave working them out to a class that decides. */
-final readonly class InlineDecision implements Plugin
+final readonly class InlineDecision implements Preset
 {
     /** Functions that branch on their first argument. */
     private const array branching = ['abort_if', 'abort_unless', 'throw_if', 'throw_unless'];
@@ -33,7 +33,7 @@ final readonly class InlineDecision implements Plugin
         private array $alsoComputing = [],
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(InlineDecisionRule::class, [
             'branching' => [...self::branching, ...$this->alsoBranching],

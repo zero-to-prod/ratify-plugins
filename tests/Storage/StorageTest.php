@@ -22,7 +22,7 @@ pest()->extend(FixtureRuleTestCase::class);
 /** @return array<string, array<string, mixed>> the stores that the plugin gives to the rules */
 function storesOf(Storage $Storage): array
 {
-    $StoreCalls = $Storage->plugins()[0];
+    $StoreCalls = $Storage->define()[0];
     assert($StoreCalls instanceof PhpStanService);
 
     /** @var array<string, array<string, mixed>> */
@@ -114,7 +114,7 @@ it('has the rules of each store that an exemption may name, and none for what is
         'session' => ['keyEnum' => SessionKey::class],
         'cache' => ['keyEnum' => SessionKey::class, 'keysChecked' => 'queries'],
         'notes' => [],
-    ])->plugins(), fn (object $Plugin): bool => $Plugin instanceof PhpStanRule);
+    ])->define(), fn (object $Brought): bool => $Brought instanceof PhpStanRule);
 
     expect(array_map(fn (PhpStanRule $PhpStanRule): string => class_basename($PhpStanRule->key()).' '.implode(' ', array_filter($PhpStanRule->in ?? [], is_string(...))), array_values($PhpStanRules)))->toBe([
         'QueryRule:session sessionRead sessionWrite',

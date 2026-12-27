@@ -7,12 +7,12 @@ use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Support\Facades\Response as ResponseFacade;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\JsonResponse as SymfonyJsonResponse;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 use Zerotoprod\RatifyPlugins\TypedArgument\TypedArgument;
 
 /** What answers a request does so with a model: the body of a response, and the props of an Inertia page. */
-final readonly class Responses implements Plugin
+final readonly class Responses implements Preset
 {
     /** What is not done: return an array, give a body without a declared shape, and write out headers. */
     private const array checks = ['arrayReturn', 'untypedBody', 'looseHeaders'];
@@ -45,7 +45,7 @@ final readonly class Responses implements Plugin
         $unknown === [] || throw new InvalidArgumentException(implode(', ', $unknown).' is among the checks, which are '.implode(', ', self::checks).'.');
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [
             new PhpStanRule(ResponseBodyRule::class, [

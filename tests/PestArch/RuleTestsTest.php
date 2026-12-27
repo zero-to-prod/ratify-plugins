@@ -5,11 +5,14 @@ use Tests\PestArch\PlantedProject;
 use Zerotoprod\Ratify\Exemption;
 use Zerotoprod\Ratify\Expectations\HasSuffix;
 use Zerotoprod\Ratify\Expectations\IsFinal;
+use Zerotoprod\Ratify\Expectations\IsKind;
 use Zerotoprod\Ratify\Expectations\MayUse;
 use Zerotoprod\Ratify\Expectations\ParametersOrdered;
+use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
+use Zerotoprod\Ratify\Selectors\Not;
 use Zerotoprod\RatifyPlugins\DataModels\DataModels;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
@@ -17,7 +20,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\Rector\Rector;
 use Zerotoprod\RatifyPlugins\SensitiveData\SensitiveData;
 
-/** @return array<string, string> two classes that implement Countable, in folders that nothing else says anything of */
+/** @return array<string, string> two classes, one of which implements Countable */
 function countingProject(string $declaration): array
 {
     return [
@@ -32,47 +35,34 @@ function countables(bool $optional = false, string $interface = 'Countable'): Ru
     return new Rule('countables', new Implementing($interface), [new IsFinal, new HasSuffix('Thing')], 'So.', optional: $optional);
 }
 
-/**
- * @param  list<Rule>  $rules
- * @param  list<Exemption>  $exemptions
- * @return array<string, bool> those of the rules that were given
- */
-function ruleResults(array $rules, string $declaration = 'final', array $exemptions = []): array
-{
-    $results = PlantedProject::results(countingProject($declaration), [new PestArch], $exemptions, ['Acme\Planted' => []], $rules);
-
-    return array_filter($results, fn (string $name): bool => $name === 'countables' || str_contains($name, 'selects nothing'), ARRAY_FILTER_USE_KEY);
-}
-
 it('passes and fails a rule that no shape can write', function (string $declaration, bool $isFinal) {
-    expect(ruleResults([countables()], $declaration))->toEqual([
+    expect(PlantedProject::results(countingProject($declaration), [new PestArch, countables()]))->toMatchArray([
         'countables' => $isFinal,
-        'it has no rule that selects nothing' => true,
+        'it has no problems in the definition' => true,
     ]);
 })->with(['kept' => ['final', true], 'broken' => ['', false]]);
 
 it('fails for a rule that selects nothing, unless it may', function (bool $optional) {
-    expect(ruleResults([countables($optional, 'ArrayAccess')]))->toEqual([
-        'countables' => true,
-        'it has no rule that selects nothing' => $optional,
-    ]);
+    expect(PlantedProject::results(countingProject('final'), [new PestArch, countables($optional, 'ArrayAccess')]))
+        ->toMatchArray(['it has no problems in the definition' => $optional]);
 })->with(['required' => false, 'optional' => true]);
 
 it('leaves out what a rule is exempt from', function () {
-    $results = ruleResults([countables()], '', [new Exemption(['rule:countables:IsFinal'], ['Acme\Planted\One\CountsThing'], 'A test.')]);
+    $results = PlantedProject::results(countingProject(''), [new PestArch, countables(), new Exemption('countables', 'Acme\Planted\One\CountsThing', 'A test.')]);
 
-    expect($results['countables'])->toBeTrue();
+    expect($results)->not->toHaveKey('countables')->and($results['it has no problems in the definition'])->toBeTrue();
 });
 
 it('asks all that a rule expects in its one test', function () {
     $Rule = new Rule('countables', new Implementing('Countable'), [new IsFinal, new HasSuffix('Other')], 'So.');
 
-    expect(ruleResults([$Rule])['countables'])->toBeFalse();
+    expect(PlantedProject::results(countingProject('final'), [new PestArch, $Rule])['countables'])->toBeFalse();
 });
 
 it('has no test for what only another tool checks', function () {
     $Ordered = new ParametersOrdered(['First']);
-    $results = PlantedProject::results(countingProject('final'), [new PestArch, new Rector(['src']), new ForbiddenFunctions('functions', ['exit'])], shapes: ['Acme\Planted' => []], rules: [
+    $results = PlantedProject::results(countingProject('final'), [
+        new PestArch, new Rector(['src']), new ForbiddenFunctions('functions', ['exit']),
         new Rule('ordered', new Implementing('Countable'), [$Ordered], 'So.'),
         new Rule('both', new Implementing('Countable'), [new IsFinal, $Ordered], 'So.'),
     ]);
@@ -81,12 +71,6 @@ it('has no test for what only another tool checks', function () {
         ->and($results)->toMatchArray(['both' => true, 'functions' => true]);
 });
 
-it('does not look for a class in a file that is said to have none', function (array $shape, bool $passes) {
-    $files = ['src/Kept/One.php' => "<?php\n\nnamespace Acme\Planted\Kept;\n\nclass One {}\n", 'src/Kept/functions.php' => "<?php\n\nnamespace Acme\Planted\Kept;\n\nfunction one(): void {}\n"];
-
-    expect(PlantedProject::results($files, [new PestArch], shapes: ['Acme\Planted\Kept' => $shape])['it loads every class'])->toBe($passes);
-})->with(['said' => [['withoutClass' => ['functions.php']], true], 'not said' => [[], false]]);
-
 it('keeps the list of functions from when it was first asked', function () {
     // tests/Pest.php asked for it, before this file declared any.
     PestArch::listFunctions();
@@ -94,33 +78,28 @@ it('keeps the list of functions from when it was first asked', function () {
     expect(UserDefinedFunctions::get())->not->toContain('countingproject');
 });
 
-it('asks each folder that a name stands for what is bound for it', function () {
-    $file = fn (string $folder, string $uses): string => "<?php\n\nnamespace Acme\Planted\\$folder;\n\nclass One { public ?\Acme\Planted\\$uses \$one; }\n";
+it('asks each folder that a name stands for what is bound for it', function (string $uses, bool $passes) {
+    $file = fn (string $folder, string $type): string => "<?php\n\nnamespace Acme\Planted\\$folder;\n\nclass One { public ?\Acme\Planted\\$type \$one; }\n";
     $Rule = new Rule('systems', new In('Acme\Planted\Systems\<S>'), [new MayUse(['Acme\Planted\Sources\<S>'])], 'So.');
 
     $results = PlantedProject::results([
         'src/Systems/Mail/One.php' => $file('Systems\Mail', 'Sources\Mail\Thing'),
         // What the other system may use, and it may not.
-        'src/Systems/Chat/One.php' => $file('Systems\Chat', 'Sources\Mail\Thing'),
+        'src/Systems/Chat/One.php' => $file('Systems\Chat', $uses),
         'src/Sources/Mail/Thing.php' => "<?php\n\nnamespace Acme\Planted\Sources\Mail;\n\nclass Thing {}\n",
-    ], [new PestArch], shapes: ['Acme\Planted' => []], rules: [$Rule]);
+        'src/Sources/Chat/Thing.php' => "<?php\n\nnamespace Acme\Planted\Sources\Chat;\n\nclass Thing {}\n",
+    ], [new PestArch, $Rule]);
 
-    expect($results['systems [S=Mail]'])->toBeTrue()
-        ->and($results['systems [S=Chat]'])->toBeFalse();
-});
+    expect($results['systems'])->toBe($passes);
+})->with(['its own' => ['Sources\Chat\Thing', true], 'that of another' => ['Sources\Mail\Thing', false]]);
 
-/* Ratify gives a shape two rules where folders that are as deep differ on `fix`, and both are of one test. */
-it('keeps what a class is asked where only one of two folders is to be fixed', function () {
+it('fails for a file without a class that something is asked of', function () {
     $results = PlantedProject::results(
-        ['src/Systems/One/Subject.php' => "<?php\n\nnamespace Acme\Planted\Systems\One;\n\nclass Subject {}\n"],
-        [new PestArch],
-        shapes: [
-            'Acme\Planted\Systems\<System>' => ['classes' => ['Subject' => ['final' => true]]],
-            'Acme\Planted\Systems\One' => ['fix' => false],
-        ],
+        ['src/Kept/One.php' => "<?php\n\nnamespace Acme\Planted\Kept;\n\nclass One {}\n", 'src/Kept/functions.php' => "<?php\n\nnamespace Acme\Planted\Kept;\n\nfunction one(): void {}\n"],
+        [new PestArch, new Rule('unused', new Not(new In('Acme\Planted\Other')), new IsKind(Kind::Class_), 'So.')],
     );
 
-    expect($results['Acme\Planted\Systems\<System>.classes.Subject.final.unfixed'])->toBeFalse();
+    expect($results['unused'])->toBeFalse()->and($results['it loads every class'])->toBeTrue();
 });
 
 it('fails for what breaks a rule that a plugin brings', function (bool $isBroken) {
@@ -142,7 +121,6 @@ it('fails for what breaks a rule that a plugin brings', function (bool $isBroken
             new DataModels($trait, in: ['Acme\Planted\Models']),
             new SensitiveData(names: '/token$/', message: 'Take a value.', secrets: [$secret], sent: ['Acme\Planted\Pages']),
         ],
-        shapes: ['Acme\Planted' => []],
     );
     $passes = ! $isBroken;
 

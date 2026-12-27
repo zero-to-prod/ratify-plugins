@@ -3,12 +3,12 @@
 namespace Zerotoprod\RatifyPlugins\ColumnString;
 
 use InvalidArgumentException;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanService;
 
 /** A column is named by its case in the enum of its table, never by a string. */
-final readonly class ColumnString implements Plugin
+final readonly class ColumnString implements Preset
 {
     /** How the enum of a table is known: by its name, as `Users` or `User` for users, or by what its attribute says. */
     private const array tableNames = ['studly', 'singularStudly', 'attribute'];
@@ -28,7 +28,7 @@ final readonly class ColumnString implements Plugin
         in_array($tableName, self::tableNames, true) || throw new InvalidArgumentException("tableName is $tableName, which is none of ".implode(', ', self::tableNames).'.');
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [
             new PhpStanService(EnumDiscovery::class, ['paths' => $this->paths, 'attribute' => $this->attribute]),

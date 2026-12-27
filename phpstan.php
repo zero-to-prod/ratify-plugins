@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 
-$Architecture = Architecture::load(__DIR__.'/architecture.php');
+$Ratify = Ratify::load(__DIR__.'/ratify.php');
 
-return ['includes' => [$Architecture->plugin(PhpStan::class)->file($Architecture)]];
+return ['includes' => [$Ratify->tool(PhpStan::class)->file($Ratify)]];

@@ -19,5 +19,5 @@ it('judges a trait where it is used as well', function () {
 });
 
 it('refuses to be checked nowhere', function () {
-    new InlineDecision(in: [])->plugins();
+    new InlineDecision(in: [])->define();
 })->throws(InvalidArgumentException::class, 'InlineDecisionRule is about nowhere.');

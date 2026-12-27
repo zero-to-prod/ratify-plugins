@@ -2,7 +2,7 @@
 
 namespace Tests\PhpStan;
 
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 
 /** Runs a rule as tests/Project sets it up, over a fixture that is written for that project. */
 class FixtureRuleTestCase extends BoundaryRuleTestCase
@@ -13,8 +13,8 @@ class FixtureRuleTestCase extends BoundaryRuleTestCase
         return dirname(__DIR__).'/Project';
     }
 
-    protected static function architecture(): Architecture
+    protected static function definition(): Ratify
     {
-        return Architecture::load(self::root().'/architecture.php');
+        return Ratify::load(self::root().'/ratify.php');
     }
 }

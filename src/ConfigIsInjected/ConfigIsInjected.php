@@ -4,13 +4,13 @@ namespace Zerotoprod\RatifyPlugins\ConfigIsInjected;
 
 use BackedEnum;
 use Illuminate\Support\Facades\Config;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 
 /** Configuration is read in one place, and everything else is given what it needs. That includes the views, and what the configuration itself reads. */
-final readonly class ConfigIsInjected implements Plugin
+final readonly class ConfigIsInjected implements Preset
 {
     /** What an exemption calls the arch test for `env()`. */
     public const string env = 'arch.env';
@@ -29,7 +29,7 @@ final readonly class ConfigIsInjected implements Plugin
      */
     public function __construct(private array $except, private string $views, private string $instead = 'Inject what is needed.') {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [
             new ForbiddenCode(

@@ -4,11 +4,11 @@ namespace Zerotoprod\RatifyPlugins\ForbiddenType;
 
 use BackedEnum;
 use InvalidArgumentException;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** A parameter, property or result is not declared with one of these types, always or when it has one of these names. Register one for each reason. */
-final readonly class ForbiddenType implements Plugin
+final readonly class ForbiddenType implements Preset
 {
     /** What may be declared. A promoted parameter is both of the first two. */
     private const array targets = ['parameter', 'property', 'return'];
@@ -39,7 +39,7 @@ final readonly class ForbiddenType implements Plugin
             || throw new InvalidArgumentException("The targets of $name are ".implode(', ', $targets).'. Give some of '.implode(', ', self::targets).'.');
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(ForbiddenTypeRule::class, [
             'types' => $this->types, 'message' => $this->message, 'targets' => $this->targets,

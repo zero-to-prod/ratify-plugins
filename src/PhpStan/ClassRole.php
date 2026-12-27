@@ -4,13 +4,10 @@ namespace Zerotoprod\RatifyPlugins\PhpStan;
 
 use InvalidArgumentException;
 use Zerotoprod\Ratify\Contribution;
-use Zerotoprod\RatifyPlugins\Leaf;
 
 /** The classes that the rules know by a name, such as `dataModel`. */
 final readonly class ClassRole implements Contribution
 {
-    use Leaf;
-
     /** What a DataModel uses or extends, the client of an outside system, and what else leads out of the application. */
     private const array roles = ['dataModel', 'client', 'adapters', 'http', 'persistence'];
 

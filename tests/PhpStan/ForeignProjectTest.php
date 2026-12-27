@@ -3,25 +3,24 @@
 use Symfony\Component\Process\Process;
 use Tests\PluginFolders;
 use Tests\Project;
-use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\Ratify\Plugin;
-use Zerotoprod\Ratify\PluginSet;
+use Zerotoprod\Ratify\Preset;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PhpStan\FileCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 // Foreign/ is a project with other namespaces, folders and names. It shows that a rule works from its configuration alone.
-// Its architecture.php takes each plugin from the `Foreign/plugin.php` of its folder, beside what is planted for it.
+// Its ratify.php takes each plugin from the `Foreign/plugin.php` of its folder, beside what is planted for it.
 
-/** @return list<Plugin> each without options. One that cannot be without them has nothing to be on for */
+/** @return list<Preset> each without options. One that cannot be without them has nothing to be on for */
 function barePlugins(): array
 {
     $plugins = [];
 
     foreach (array_keys(PluginFolders::planted()) as $name) {
         $class = "Zerotoprod\\RatifyPlugins\\$name\\$name";
-        assert(is_subclass_of($class, Plugin::class));
+        assert(is_subclass_of($class, Preset::class));
 
         if ((new ReflectionClass($class)->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0) {
             $plugins[] = new $class;
@@ -31,30 +30,26 @@ function barePlugins(): array
     return $plugins;
 }
 
-/** No layer, for a project that says nothing of itself. */
-enum NoLayer: string {}
-
-/** @param  list<Plugin>  $plugins */
-function bareArchitecture(array $plugins): Architecture
+/** @param  list<Preset>  $plugins */
+function bareDefinition(array $plugins): Ratify
 {
-    $asked = array_values(array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), new PluginSet([new PhpStan(0, []), ...$plugins])->read(PhpStanRule::class)))));
+    $define = fn (PhpStan $PhpStan): Ratify => new Ratify(__DIR__.'/Foreign', [$PhpStan, ...$plugins], ['Acme\Shop' => 'src']);
+    $asked = array_values(array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $define(new PhpStan(0, []))->read(PhpStanRule::class)))));
 
-    return new Architecture(__DIR__.'/Foreign', NoLayer::class, 'Acme\Shop', 'src', plugins: [
-        new PhpStan(level: 0, paths: ['src'], absentLayers: $asked), ...$plugins,
-    ]);
+    return $define(new PhpStan(level: 0, paths: ['src'], absentLayers: $asked));
 }
 
 /** @return list<string> each error as `file:line identifier` */
-function analyzeForeign(Architecture $Architecture): array
+function analyzeForeign(Ratify $Ratify): array
 {
-    $foreign = $Architecture->root;
+    $foreign = $Ratify->root;
     // A cache of its own, as PHPStan's does not see a change in a class that the rules use, and other runs share it.
     $folder = sys_get_temp_dir().'/foreign-'.bin2hex(random_bytes(8));
     mkdir($folder);
     $planted = array_values(PluginFolders::planted());
     // JSON is valid neon.
     file_put_contents("$folder/phpstan.neon", json_encode([
-        'includes' => [Project::root().'/vendor/larastan/larastan/extension.neon', $Architecture->plugin(PhpStan::class)->file($Architecture)],
+        'includes' => [Project::root().'/vendor/larastan/larastan/extension.neon', $Ratify->tool(PhpStan::class)->file($Ratify)],
         'parameters' => [
             'tmpDir' => $folder,
             'paths' => $planted,
@@ -121,15 +116,15 @@ function expectedIn(string $name): array
 }
 
 it('reports in another project what each expected.txt lists, and nothing else', function () {
-    expect(analyzeForeign(Architecture::load(__DIR__.'/Foreign/architecture.php')))->toBe(expectedIn('expected.txt'));
+    expect(analyzeForeign(Ratify::load(__DIR__.'/Foreign/ratify.php')))->toBe(expectedIn('expected.txt'));
 });
 
 it('reports only what each bare.txt lists when every rule is on and nothing is configured', function () {
-    expect(analyzeForeign(bareArchitecture(barePlugins())))->toBe(expectedIn('bare.txt'));
+    expect(analyzeForeign(bareDefinition(barePlugins())))->toBe(expectedIn('bare.txt'));
 });
 
 it('reports nothing when no rule is on', function () {
-    expect(analyzeForeign(bareArchitecture([])))->toBeEmpty();
+    expect(analyzeForeign(bareDefinition([])))->toBeEmpty();
 });
 
 it('plants a violation for each plugin with a PHPStan rule', function () {

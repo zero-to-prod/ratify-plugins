@@ -4,14 +4,11 @@ namespace Zerotoprod\RatifyPlugins\PestArch;
 
 use InvalidArgumentException;
 use Symfony\Component\Finder\Finder;
-use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\RatifyPlugins\Leaf;
+use Zerotoprod\Ratify\Ratify;
 
 /** Text that no PHP file of a folder has. For files that neither Pest nor PHPStan reads, such as Blade views. */
 final readonly class ForbiddenText implements ArchTest
 {
-    use Leaf;
-
     /**
      * @param  string  $name  what an exemption calls it
      * @param  string  $in  the folder, from the root
@@ -30,12 +27,12 @@ final readonly class ForbiddenText implements ArchTest
         return $this->name;
     }
 
-    public function register(Architecture $Architecture): void
+    public function register(Ratify $Ratify): void
     {
-        $folder = "$Architecture->root/$this->in";
+        $folder = "$Ratify->root/$this->in";
         $pattern = $this->pattern;
         $message = $this->message;
-        $ignored = $Architecture->exempt($Architecture->plugin(PestArch::class))[$this->name] ?? [];
+        $ignored = $Ratify->tool(PestArch::class)->offPaths($Ratify, $this->name);
 
         test("$this->name: $this->in has none of the text", function () use ($folder, $pattern, $message, $ignored): void {
             $files = 0;

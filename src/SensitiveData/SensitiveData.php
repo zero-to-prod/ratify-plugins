@@ -4,14 +4,14 @@ namespace Zerotoprod\RatifyPlugins\SensitiveData;
 
 use BackedEnum;
 use Zerotoprod\Ratify\Expectations\MayNotUse;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\RatifyPlugins\ForbiddenType\ForbiddenType;
 use Zerotoprod\RatifyPlugins\Reveal\Reveal;
 
 /** What is sensitive is a value of its own, which is opened only where it is sent or stored, and a secret is never given to the browser. */
-final readonly class SensitiveData implements Plugin
+final readonly class SensitiveData implements Preset
 {
     /**
      * @param  string  $names  a regular expression for the names of what is sensitive
@@ -30,7 +30,7 @@ final readonly class SensitiveData implements Plugin
         private array $alsoRevealedIn = [],
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [
             new Reveal(alsoAllowedIn: $this->alsoRevealedIn),

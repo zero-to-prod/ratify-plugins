@@ -5,11 +5,11 @@ namespace Zerotoprod\RatifyPlugins\ForbiddenCode;
 use BackedEnum;
 use InvalidArgumentException;
 use PhpParser\Node;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** Code that the project does without, by what it names or how it is written. Register one for each reason. */
-final readonly class ForbiddenCode implements Plugin
+final readonly class ForbiddenCode implements Preset
 {
     /**
      * @param  string  $name  what an exemption calls it, as `ForbiddenCodeRule:name`, and its identifier unless it has another
@@ -39,7 +39,7 @@ final readonly class ForbiddenCode implements Plugin
         [...$classes, ...$functions, ...$services, ...$nodes] !== [] || $comments !== null || throw new InvalidArgumentException("$name forbids nothing.");
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(ForbiddenCodeRule::class, ['message' => $this->message, ...array_filter([
             'classes' => $this->classes, 'functions' => $this->functions, 'services' => $this->services, 'nodes' => $this->nodes, 'comments' => $this->comments,

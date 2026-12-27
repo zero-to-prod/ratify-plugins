@@ -11,12 +11,12 @@ use Illuminate\Routing\RouteRegistrar;
 use Illuminate\Support\Facades\Request as RequestFacade;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use InvalidArgumentException;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\LiteralArgument\LiteralArgument;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** Every path is a case of an enum, wherever it is registered, requested or matched, and a route is registered with one and a controller. */
-final readonly class Routes implements Plugin
+final readonly class Routes implements Preset
 {
     /** What takes a request: a controller with one method, by its class alone, or a method of one or a closure as well. */
     private const array actions = ['invokable', 'any'];
@@ -66,7 +66,7 @@ final readonly class Routes implements Plugin
         in_array($action, self::actions, true) || throw new InvalidArgumentException("The action is $action, which is none of ".implode(', ', self::actions).'.');
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [
             new PhpStanRule(RouteRegistrationRule::class, [

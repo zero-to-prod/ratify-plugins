@@ -18,7 +18,7 @@ use ReflectionProperty;
 use SensitiveParameterValue;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Throwable;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\Functions;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
@@ -27,7 +27,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
  *
  * Each argument adds to what is listed here, as leaving one of these out would report what is pure, or miss what is not.
  */
-final readonly class ImpureNoun implements Plugin
+final readonly class ImpureNoun implements Preset
 {
     private const array pureLayers = ['values', 'rules', 'mappers'];
 
@@ -66,7 +66,7 @@ final readonly class ImpureNoun implements Plugin
         private ?string $tip = null,
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(ImpureNounRule::class, [
             'pureLayers' => [...self::pureLayers, ...$this->alsoPureLayers],

@@ -2,60 +2,84 @@
 
 use Tests\Project;
 use Tests\Project\Layer;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Contribution;
 use Zerotoprod\Ratify\Difference;
 use Zerotoprod\Ratify\Exemption;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 
 // What a definition shows of the plugins, which is how a project sees that a change checks less.
 
 /** @return array<string, mixed> */
-function shown(Architecture $Architecture): array
+function shown(Ratify $Ratify): array
 {
     /** @var array<string, mixed> */
-    return json_decode((string) json_encode($Architecture, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+    return json_decode((string) json_encode($Ratify, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
 }
 
 it('shows the settings of every tool, by its name', function (string $file) {
-    expect(json_encode(shown(Architecture::load(Project::root()."/$file")), JSON_UNESCAPED_SLASHES))->toContain('"pest":', '"phpstan":', '"rector":');
-})->with(['this package' => 'architecture.php', 'the project of the fixtures' => 'tests/Project/architecture.php']);
+    expect(shown(Ratify::load(Project::root()."/$file"))['tools'])->toHaveKey('phpstan');
+})->with(['this package' => 'ratify.php', 'the project of the fixtures' => 'tests/Project/ratify.php']);
 
-/** @param  list<Plugin>  $plugins */
-function definitionWith(array $plugins): Architecture
+/** @param  array<Contribution|Preset|Exemption>  $define */
+function definitionWith(array $define): Ratify
 {
-    return new Architecture(Project::root().'/tests/Project', Layer::class, 'Acme\Fixture', 'app', plugins: [new PestArch, ...$plugins]);
+    return new Ratify(Project::root().'/tests/Project', array_values($define), ['Acme\Fixture' => 'app']);
 }
 
-it('is weaker when PHPStan leaves out more', function () {
-    $before = shown(definitionWith([new PhpStan(9, ['app'])]));
+it('is weaker when more is left out', function (array $before, array $after) {
+    $Before = shown(definitionWith($before));
 
-    expect(new Difference($before, shown(definitionWith([new PhpStan(9, ['app'], excludePaths: ['app/Models'])])))->weaker)->not->toBeEmpty()
-        ->and(new Difference($before, $before)->weaker)->toBeEmpty();
-});
+    expect(new Difference($Before, shown(definitionWith($after)))->mayBeWeaker())->toBeTrue()
+        ->and(new Difference($Before, $Before)->changes)->toBeEmpty();
+})->with([
+    'by PHPStan' => [
+        [new PhpStan(9, ['app'], layers: Layer::class)],
+        [new PhpStan(9, ['app'], excludePaths: ['app/Models'], layers: Layer::class)],
+    ],
+    'by a rule' => [
+        [new PhpStan(9, ['app']), new ForbiddenCode('todo', 'Remove it.', comments: '/TODO/')],
+        [new PhpStan(9, ['app']), new ForbiddenCode('todo', 'Remove it.', comments: '/TODO/', except: ['app/Models'])],
+    ],
+]);
 
 it('turns off an identifier of PHPStan where it is exempt', function () {
-    $Architecture = new Architecture(Project::root().'/tests/Project', Layer::class, 'Acme\Fixture', 'app', exemptions: [
-        new Exemption(['property.uninitializedReadonly'], [Layer::models, 'app/Helpers/Money.php'], 'A test.'),
-        new Exemption(['return.type'], ['app/Rules'], 'A test.', mayBeUnused: true),
-    ], plugins: [new PhpStan(9, ['app'])]);
-    $root = $Architecture->root;
+    $Ratify = definitionWith([
+        new Exemption('property.uninitializedReadonly', [Layer::models, 'app/Helpers/Money.php'], 'A test.'),
+        new Exemption('return.type', 'app/Rules', 'A test.', optional: true),
+        new PhpStan(9, ['app'], layers: Layer::class),
+    ]);
+    $root = $Ratify->root;
 
-    expect($Architecture->plugin(PhpStan::class)->config($Architecture))->toHaveKey('parameters.ignoreErrors', [
+    expect($Ratify->tool(PhpStan::class)->config($Ratify))->toHaveKey('parameters.ignoreErrors', [
         ['identifier' => 'property.uninitializedReadonly', 'path' => "$root/app/Models/*"],
         ['identifier' => 'property.uninitializedReadonly', 'path' => "$root/app/Helpers/Money.php"],
         ['identifier' => 'return.type', 'path' => "$root/app/Rules/*", 'reportUnmatched' => false],
     ]);
 });
 
+it('refuses a layer without a folder', function () {
+    $Ratify = new Ratify(Project::root(), [new PhpStan(9, ['src'], layers: Layer::class)], ['Acme\Fixture' => 'src']);
+
+    expect(fn () => $Ratify->tool(PhpStan::class)->config($Ratify))->toThrow(InvalidArgumentException::class, 'and there is no such folder.');
+});
+
+it('leaves a Rule its name, and takes its exemption for none of its tools', function () {
+    $Ratify = definitionWith([new PestArch, new PhpStan(9, ['app'])]);
+
+    expect($Ratify->tool(PhpStan::class)->owns('dataModels.kind', $Ratify))->toBeTrue();
+});
+
 it('writes the settings of PHPStan once, to a file that is named for them', function () {
     // A path of its own, so that the file is not there.
-    $Architecture = definitionWith([new PhpStan(9, ['app/'.bin2hex(random_bytes(8))])]);
-    $file = $Architecture->plugin(PhpStan::class)->file($Architecture);
+    $Ratify = definitionWith([new PhpStan(9, ['app/'.bin2hex(random_bytes(8))])]);
+    $file = $Ratify->tool(PhpStan::class)->file($Ratify);
 
     try {
-        expect($file)->toBeFile()->and($Architecture->plugin(PhpStan::class)->file($Architecture))->toBe($file);
+        expect($file)->toBeFile()->and($Ratify->tool(PhpStan::class)->file($Ratify))->toBe($file);
     } finally {
         unlink($file);
     }

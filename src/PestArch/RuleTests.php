@@ -3,126 +3,86 @@
 namespace Zerotoprod\RatifyPlugins\PestArch;
 
 use Pest\Arch\Factories\ObjectDescriptionFactory;
-use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\Ratify\Coverage;
+use Zerotoprod\Ratify\Bound;
 use Zerotoprod\Ratify\Expectation;
+use Zerotoprod\Ratify\Problem;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Subject;
 
 /**
- * The tests of a definition: those of its folders, and those of its rules. Pest binds each closure to a test, so none may name `self`.
+ * The tests of a definition: one for what is wrong with it, and one for each rule. Pest binds each closure to a test, so none may name `self`.
  *
  * @internal
  */
 final readonly class RuleTests
 {
-    public static function register(Architecture $Architecture): void
+    public static function register(Ratify $Ratify): void
     {
-        $Shapes = $Architecture->Shapes;
-        $Expectations = new Expectations($Shapes);
+        it('has no problems in the definition', function () use ($Ratify) {
+            $problems = array_map(fn (Problem $Problem): string => $Problem->message, $Ratify->problems());
 
-        it('has every folder accounted for', function () use ($Architecture, $Shapes) {
-            $faults = Coverage::faults([...$Shapes->coverage(), ...$Architecture->coverage], $Shapes->classes);
-
-            expect($faults)->toBeEmpty(Expectations::listed('Correct these, or what `shapes` and `coverage` say in architecture.php.', $faults));
+            expect($problems)->toBeEmpty(Expectations::listed('Correct these in ratify.php, or in the folders that it names.', $problems));
         });
 
-        // Pest passes a rule over a file it cannot load, without saying so.
-        it('loads every class', function () use ($Shapes, $Expectations) {
-            $without = [];
+        $classes = [];
 
-            foreach ($Shapes->written as $written => $shape) {
-                foreach (array_keys($Expectations->folders($written)) as $folder) {
-                    foreach (array_filter((array) ($shape['withoutClass'] ?? []), is_string(...)) as $file) {
-                        $without[] = "$folder\\".str_replace('/', '\\', substr($file, 0, -strlen('.php')));
-                    }
-                }
+        foreach ($Ratify->Subjects->all() as $Subject) {
+            if ($Subject->class !== null) {
+                $classes[$Subject->class] = $Subject;
             }
+        }
 
-            $unread = array_filter(array_diff($Shapes->classes, $without), fn (string $class): bool => ObjectDescriptionFactory::make($Shapes->directory($class).'.php') === null);
+        // Pest passes a rule over a file it cannot load, without saying so.
+        it('loads every class', function () use ($Ratify, $classes) {
+            $unread = array_keys(array_filter($classes, fn (Subject $Subject): bool => ObjectDescriptionFactory::make("$Ratify->root/$Subject->path") === null));
 
             expect($unread)->toBeEmpty(Expectations::listed('Pest cannot read these, so no arch rule checks them.', $unread));
         });
 
-        it('names only what is there', function () use ($Shapes, $Expectations) {
-            $offenders = [];
+        $Expectations = new Expectations($Ratify, array_keys($classes));
 
-            foreach ($Shapes->written as $written => $shape) {
-                foreach ($shape['optional'] ?? false ? [] : $Expectations->folders($written) as $captures) {
-                    foreach ($Expectations->missing($shape, $captures) as $name) {
-                        $offenders["$written: $name"] = "$written: $name";
+        foreach (self::asked($Ratify) as $rule => $asked) {
+            // Void, as an expectation that is returned is checked only after the test, which then passes.
+            arch($rule, function () use ($Expectations, $asked): void {
+                foreach ($asked as [$Expectation, $classes, $files]) {
+                    // Pest knows classes, so it would pass a file without one.
+                    expect($files)->toBeEmpty(Expectations::listed('Pest cannot check a file that declares no class.', $files));
+
+                    if ($classes !== []) {
+                        $Expectations->check($Expectation, array_values($classes));
                     }
                 }
-            }
-
-            expect($offenders)->toBeEmpty(Expectations::listed('Correct or remove these in `except` and `mayNotUse`.', $offenders));
-        });
-
-        foreach (self::asked($Architecture) as $name => $asked) {
-            // Void, as an expectation that is returned is checked only after the test, which then passes.
-            arch($name, function () use ($Expectations, $asked): void {
-                // What is exempt, or not there, leaves a test that passes.
-                if ($asked === []) {
-                    expect($asked)->toBeEmpty();
-                }
-
-                foreach ($asked as [$Expectation, $classes]) {
-                    $Expectations->check($Expectation, array_values($classes));
-                }
-            });
-        }
-
-        // Those of `shapes` may select nothing, and a folder without classes is for coverage to report.
-        if ($Architecture->rules !== []) {
-            it('has no rule that selects nothing', function () use ($Architecture) {
-                $dead = $Architecture->resolution()->dead();
-
-                expect($dead)->toBeEmpty(Expectations::listed('Correct what these select, or make them `optional`.', $dead));
             });
         }
     }
 
     /**
-     * One test for each rule, and where it mentions `<Name>`s, one for each value that they have.
-     *
-     * @return array<string, array<string, array{Expectation, array<string, string>}>> by test, then by expectation, each with the classes
-     *                                                                                 that are held to it, without what is exempt
+     * @return array<string, array<string, array{Expectation, array<string, string>, array<string, string>}>> by rule, then by expectation,
+     *                                                                                                        each with the classes that are
+     *                                                                                                        held to it, and the files that
+     *                                                                                                        have none, without what is exempt
      */
-    private static function asked(Architecture $Architecture): array
+    private static function asked(Ratify $Ratify): array
     {
-        $Shapes = $Architecture->Shapes;
-        $bound = [];
-
-        foreach ($Architecture->resolution()->bound() as $Bound) {
-            $bound[$Bound->Rule->name][] = $Bound;
-        }
-
         $tests = [];
 
-        foreach ($Architecture->allRules() as $Rule) {
-            if (! array_any($Rule->expect, Expectations::translates(...))) {
-                continue;
+        foreach ($Ratify->checks($Ratify->tool(PestArch::class))->bounds as $Bound) {
+            $expectation = json_encode($Bound->Expectation, JSON_THROW_ON_ERROR);
+            $tests[$Bound->rule][$expectation] ??= [$Bound->Expectation, [], []];
+            $class = self::classOf($Bound);
+
+            if ($class === null) {
+                $tests[$Bound->rule][$expectation][2][$Bound->Subject->path] = $Bound->Subject->path;
+            } else {
+                $tests[$Bound->rule][$expectation][1][$class] = $class;
             }
-
-            $named = array_unique(array_merge(...array_map(fn (Expectation $Expectation): array => $Expectation->mentions(), $Rule->expect)));
-            $its = [];
-
-            foreach ($bound[$Rule->name] ?? [] as $Bound) {
-                if (! Expectations::translates($Bound->Expectation)) {
-                    continue;
-                }
-
-                $values = implode(', ', array_map(fn (string $name): string => "$name={$Bound->captures[$name]}", $named));
-                $test = $Rule->name.($values === '' ? '' : " [$values]");
-                $expectation = json_encode($Bound->Expectation, JSON_THROW_ON_ERROR);
-                // Pest is given what the file is named for.
-                $class = $Shapes->namespaceOf("$Architecture->root/{$Bound->Subject->path}");
-
-                $its[$test][$expectation] ??= [$Bound->Expectation, []];
-                $its[$test][$expectation][1][$class] = $class;
-            }
-
-            $tests += $its ?: [$Rule->name => []];
         }
 
         return $tests;
+    }
+
+    private static function classOf(Bound $Bound): ?string
+    {
+        return $Bound->Subject->class;
     }
 }

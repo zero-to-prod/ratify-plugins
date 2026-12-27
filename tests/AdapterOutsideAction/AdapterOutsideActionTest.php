@@ -48,7 +48,7 @@ it('reports nothing that has no layer to go to', function (array $layers, array 
 ]);
 
 it('adds the methods that only configure to those a class has', function () {
-    $PhpStanRule = new AdapterOutsideAction(alsoConfiguring: [Redis::class => ['client'], Http::class => ['fake']])->plugins()[0];
+    $PhpStanRule = new AdapterOutsideAction(alsoConfiguring: [Redis::class => ['client'], Http::class => ['fake']])->define()[0];
     assert($PhpStanRule instanceof PhpStanRule);
 
     expect($PhpStanRule->options['configuring'])->toBe([Redis::class => ['enableEvents', 'client'], Http::class => ['fake']]);

@@ -27,7 +27,7 @@ it('leaves other files without a namespace alone', function () {
 it('refuses what would report less', function (Closure $build, string $message) {
     expect($build)->toThrow(InvalidArgumentException::class, $message);
 })->with([
-    'nowhere to look' => [fn () => new Responses(in: [], models: ['responses'], props: ['props'])->plugins(), 'ResponseBodyRule is about nowhere.'],
+    'nowhere to look' => [fn () => new Responses(in: [], models: ['responses'], props: ['props'])->define(), 'ResponseBodyRule is about nowhere.'],
     'nowhere for props' => [fn () => new Responses(in: ['controllers'], models: ['responses'], props: []), 'There is nowhere for the props'],
     'no checks' => [fn () => new Responses(in: ['controllers'], models: ['responses'], props: ['props'], checks: []), 'There are no checks.'],
     'a misspelled check' => [

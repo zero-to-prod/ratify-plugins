@@ -3,11 +3,11 @@
 namespace Zerotoprod\RatifyPlugins\LiteralArgument;
 
 use BackedEnum;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** What some calls are given is a case of an enum, and never a text that is written there. Register one for each kind of text. */
-final readonly class LiteralArgument implements Plugin
+final readonly class LiteralArgument implements Preset
 {
     /**
      * @param  string  $name  what an exemption calls it, as `LiteralArgumentRule:name`, and its identifier
@@ -26,7 +26,7 @@ final readonly class LiteralArgument implements Plugin
         private ?string $text = null,
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(LiteralArgumentRule::class, [
             'message' => $this->message, 'enums' => $this->enums, 'calls' => $this->calls,

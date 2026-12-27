@@ -6,8 +6,8 @@ use Tests\PhpStan\Fixtures\PlantedNames;
 use Tests\PhpStan\Fixtures\PlantedRule;
 use Tests\Project;
 use Tests\Project\Layer;
-use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PhpStan\LayerRole;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
@@ -18,14 +18,11 @@ class PlantedRuleTestCase extends BoundaryRuleTestCase
 {
     public static function getAdditionalConfigFiles(): array
     {
-        $Architecture = new Architecture(
+        $Ratify = new Ratify(
             dirname(__DIR__, 2),
-            Layer::class,
-            'Acme\Fixture',
-            'tests/Project/app',
-            exemptions: [new Exemption([PlantedRule::class.':trim'], ['tests/PhpStan/Fixtures/Off'], 'A test.')],
-            plugins: [
-                new PhpStan(level: 0, paths: ['tests/PhpStan/Fixtures']),
+            [
+                new Exemption(PlantedRule::class.':trim', 'tests/PhpStan/Fixtures/Off', 'A test.'),
+                new PhpStan(level: 0, paths: ['tests/PhpStan/Fixtures'], layers: Layer::class),
                 new LayerRole('calls', [Layer::callsRead, Layer::callsWrite]),
                 // Neon gives `@` and `%` a meaning of their own.
                 ...array_map(fn (string $name): PhpStanRule => new PhpStanRule(
@@ -37,8 +34,9 @@ class PlantedRuleTestCase extends BoundaryRuleTestCase
                 ), ['strlen', 'trim']),
                 new PhpStanService(PlantedNames::class, ['names' => ['strlen', 'trim']]),
             ],
+            ['Acme\Fixture' => 'tests/Project/app'],
         );
 
-        return [Project::root().'/vendor/larastan/larastan/extension.neon', $Architecture->plugin(PhpStan::class)->file($Architecture)];
+        return [Project::root().'/vendor/larastan/larastan/extension.neon', $Ratify->tool(PhpStan::class)->file($Ratify)];
     }
 }

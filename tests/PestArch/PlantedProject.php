@@ -8,10 +8,10 @@ use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData;
 use SimpleXMLElement;
 use Symfony\Component\Process\Process;
 use Tests\Project;
-use Zerotoprod\Ratify\Coverage;
+use Zerotoprod\Ratify\Contribution;
+use Zerotoprod\Ratify\Covers;
 use Zerotoprod\Ratify\Exemption;
-use Zerotoprod\Ratify\Plugin;
-use Zerotoprod\Ratify\Rule;
+use Zerotoprod\Ratify\Preset;
 
 /**
  * Registers arch tests in a project that breaks them, and says how each ended. It takes a run of Pest, as a test that is registered
@@ -21,20 +21,16 @@ final readonly class PlantedProject
 {
     /**
      * @param  array<string, string>  $files  what is planted, by path. `src/` is the namespace `Acme\Planted`
-     * @param  list<Plugin>  $plugins  the tools, and what brings the arch tests
-     * @param  list<Exemption>  $exemptions
-     * @param  array<string, array<string, mixed>>  $shapes  whose tests are registered too, when there are any
-     * @param  list<Rule>  $rules  checked with the shapes, so that there have to be some
-     * @param  list<Coverage>  $coverage  as the rules
-     * @return array<string, bool> whether each arch test passes, by its key, or a test of a shape, by its name
+     * @param  list<Contribution|Preset|Exemption|Covers>  $define  the tools, what brings the arch tests, and what is asked
+     * @return array<string, bool> whether each test passes, by its key or name
      *
      * @throws RuntimeException when Pest did not run them
      */
-    public static function results(array $files, array $plugins, array $exemptions = [], array $shapes = [], array $rules = [], array $coverage = []): array
+    public static function results(array $files, array $define): array
     {
         $root = sys_get_temp_dir().'/planted-'.bin2hex(random_bytes(8));
 
-        foreach ([...$files, 'plugins' => serialize([$plugins, $exemptions, $shapes, $rules, $coverage])] as $path => $contents) {
+        foreach ([...$files, 'define' => serialize($define)] as $path => $contents) {
             is_dir(dirname("$root/$path")) || mkdir(dirname("$root/$path"), recursive: true);
             file_put_contents("$root/$path", $contents);
         }

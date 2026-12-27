@@ -2,20 +2,16 @@
 
 use Symfony\Component\Process\Process;
 use Tests\Project;
-use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 use Zerotoprod\RatifyPlugins\Rector\Rector;
-
-enum NoWrittenLayer: string {}
 
 /**
  * Has Rector write the shapes in a project of its own.
  *
- * @param  array<string, mixed>  $shapes
+ * @param  string  $shapes  PHP for them, as entries of `define`
  * @param  array<string, string>  $declarations  what each file declares, by its path below `src/`, without `.php`
  * @return array<string, string> the same, as Rector left it, on one line and without imports
  */
-function written(array $shapes, array $declarations): array
+function written(string $shapes, array $declarations): array
 {
     $root = (string) realpath(sys_get_temp_dir()).'/written-'.bin2hex(random_bytes(8));
     // Reflection has to find what is planted, to say whether a class may be readonly.
@@ -28,14 +24,13 @@ function written(array $shapes, array $declarations): array
     }
 
     file_put_contents("$root/rector.php", sprintf(
-        "<?php\nspl_autoload_register(function (\$class) { if (str_starts_with(\$class, 'Acme\\\\Written\\\\')) { require %s.'/src/'.str_replace('\\\\', '/', substr(\$class, 13)).'.php'; } });\n"
-            ."enum NoWrittenLayer: string {}\n\$Architecture = new %s(%1\$s, NoWrittenLayer::class, 'Acme\\Written', 'src', %s, plugins: [new %s, new %s(['src'])]);\n"
-            .'return $Architecture->plugin(%5$s::class)->configure($Architecture)->withoutParallel()->withCache(%1$s.\'/cache\');',
+        "<?php\nuse Zerotoprod\\Ratify as R;\nuse Zerotoprod\\Ratify\\Expectations as E;\nspl_autoload_register(function (\$class) { if (str_starts_with(\$class, 'Acme\\\\Written\\\\')) { require %s.'/src/'.str_replace('\\\\', '/', substr(\$class, 13)).'.php'; } });\n"
+            ."\$checker = new R\\ExternalTool('checker', supports: [E\\IsFinal::class, E\\IsReadonly::class, E\\UsesTraits::class, E\\HasAttributes::class], paths: ['src']);\n"
+            ."\$Ratify = new R\\Ratify(%1\$s, [\$checker, new %s(['src']), %s], ['Acme\\\\Written' => 'src']);\n"
+            .'return $Ratify->tool(%2$s::class)->configure($Ratify)->withoutParallel()->withCache(%1$s.\'/cache\');',
         var_export($root, true),
-        '\\'.Architecture::class,
-        var_export($shapes, true),
-        '\\'.PestArch::class,
         '\\'.Rector::class,
+        $shapes,
     ));
 
     try {
@@ -54,19 +49,22 @@ function written(array $shapes, array $declarations): array
     return $written;
 }
 
-it('writes each option that it can, and leaves what is excepted or not to be fixed', function () {
-    $support = 'Acme\Written\Support';
+it('writes each expectation that it can, and leaves what is excepted or not to be fixed', function () {
+    $support = 'Acme\\Written\\Support';
 
-    $written = written([
-        'Acme\Written\Finals' => ['final' => true],
-        'Acme\Written\Readonlys' => ['readonly' => true],
-        'Acme\Written\Traited' => ['traits' => ["$support\\Helps"]],
-        'Acme\Written\Marked' => ['attributes' => ["$support\\Mark"]],
-        'Acme\Written\Injected' => ['parameters' => ['inject' => [$support => "$support\\Mark"]]],
-        'Acme\Written\Ordered' => ['parameters' => ['order' => ["$support\\First", "$support\\Second"]]],
-        'Acme\Written\Excepted' => ['final' => true, 'readonly' => true, 'except' => ['Acme\Written\Excepted\Whole', 'final' => ['Acme\Written\Excepted\Open']]],
-        'Acme\Written\Finals\Generated' => ['final' => true, 'fix' => false],
-    ], [
+    $written = written(<<<PHP
+        new R\\Shape('Acme\\Written\\Finals', new E\\IsFinal),
+        new R\\Shape('Acme\\Written\\Readonlys', new E\\IsReadonly),
+        new R\\Shape('Acme\\Written\\Traited', new E\\UsesTraits('$support\\Helps')),
+        new R\\Shape('Acme\\Written\\Marked', new E\\HasAttributes('$support\\Mark')),
+        new R\\Shape('Acme\\Written\\Injected', new E\\ParametersInjected(['$support' => '$support\\Mark'])),
+        new R\\Shape('Acme\\Written\\Ordered', new E\\ParametersOrdered('$support\\First', '$support\\Second')),
+        new R\\Shape('Acme\\Written\\Excepted', [new E\\IsFinal, new E\\IsReadonly], except: [
+            new R\\Except('Acme\\Written\\Excepted\\Whole', 'So.'),
+            new R\\Except('Acme\\Written\\Excepted\\Open', 'So.', of: E\\IsFinal::class),
+        ]),
+        new R\\Shape('Acme\\Written\\Finals\\Generated', new E\\IsFinal, fix: false),
+        PHP, [
         'Support/Helps' => 'trait Helps {}',
         'Support/Mark' => "#[\Attribute]\nfinal class Mark {}",
         'Support/First' => "#[\Attribute]\nfinal class First {}",

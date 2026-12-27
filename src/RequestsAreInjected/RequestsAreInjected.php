@@ -10,18 +10,18 @@ use Illuminate\Support\Facades\Request as RequestFacade;
 use Illuminate\Support\Facades\Validator;
 use Zerotoprod\Ratify\Expectations\ParametersInjected;
 use Zerotoprod\Ratify\Kind;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\In;
-use Zerotoprod\Ratify\Selectors\Kind as OfKind;
+use Zerotoprod\Ratify\Selectors\OfKind;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
 use Zerotoprod\RatifyPlugins\ModelConstruction\ModelConstruction;
 use Zerotoprod\RatifyPlugins\PhpStan\Syntax;
 
 /** A request model is taken as a controller parameter. It is neither built, read nor validated by hand, and is no FormRequest. */
-final readonly class RequestsAreInjected implements Plugin
+final readonly class RequestsAreInjected implements Preset
 {
     /** The methods that read or validate what a request holds. */
     private const array input = [
@@ -38,7 +38,7 @@ final readonly class RequestsAreInjected implements Plugin
      */
     public function __construct(private BackedEnum|string $requests, private BackedEnum|string $controllers, private string $attribute, private array $builders = ['from', 'of'], private BackedEnum|string $layer = 'app') {}
 
-    public function plugins(): array
+    public function define(): array
     {
         $requests = $this->requests instanceof BackedEnum ? (string) $this->requests->value : $this->requests;
         $controllers = $this->controllers instanceof BackedEnum ? (string) $this->controllers->value : $this->controllers;

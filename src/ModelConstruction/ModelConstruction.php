@@ -4,11 +4,11 @@ namespace Zerotoprod\RatifyPlugins\ModelConstruction;
 
 use BackedEnum;
 use InvalidArgumentException;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** The classes of a layer are built in one way, or by one class. Register one for each layer. */
-final readonly class ModelConstruction implements Plugin
+final readonly class ModelConstruction implements Preset
 {
     /** What a builder may be given: nothing, as it may not be called, what `$Request->header()` returns, an array that is written there, or anything. */
     private const array arguments = ['never', 'requestHeaders', 'arrayLiteral', 'any'];
@@ -40,7 +40,7 @@ final readonly class ModelConstruction implements Plugin
         in_array($variable, self::variables, true) || throw new InvalidArgumentException("$name has $variable as its variable, which is none of ".implode(', ', self::variables).'.');
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(ModelConstructionRule::class, [
             'layer' => $this->layer, 'builders' => $this->builders, 'argument' => $this->argument, 'message' => $this->message,

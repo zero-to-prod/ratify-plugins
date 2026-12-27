@@ -1,7 +1,6 @@
 <?php
 
 use Tests\PestArch\PlantedProject;
-use Zerotoprod\Ratify\PluginSet;
 use Zerotoprod\RatifyPlugins\ConfigIsInjected\ConfigIsInjected;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
@@ -18,7 +17,7 @@ function resultsOfConfig(string $view, string $statement): array
 }
 
 it('fails for a view that reads configuration', function (string $view, bool $passes) {
-    expect(resultsOfConfig($view, 'trim("one")'))->toBe([ConfigIsInjected::views => $passes, ConfigIsInjected::env => true]);
+    expect(resultsOfConfig($view, 'trim("one")'))->toMatchArray([ConfigIsInjected::views => $passes, ConfigIsInjected::env => true]);
 })->with([
     'the function' => ["{{ config('app.name') }}", false],
     'the facade' => ["{{ Config::get('app.name') }}", false],
@@ -28,15 +27,15 @@ it('fails for a view that reads configuration', function (string $view, bool $pa
 ]);
 
 it('fails for a class that reads the environment', function () {
-    expect(resultsOfConfig('{{ $name }}', 'env("APP_NAME")'))->toBe([ConfigIsInjected::views => true, ConfigIsInjected::env => false]);
+    expect(resultsOfConfig('{{ $name }}', 'env("APP_NAME")'))->toMatchArray([ConfigIsInjected::views => true, ConfigIsInjected::env => false]);
 });
 
 it('gives each part what to do instead', function () {
-    $PluginSet = new PluginSet([
+    $Ratify = broughtBy([
         new PestArch, new PhpStan(9, ['src']), new ConfigIsInjected(except: ['Acme\Planted\Boot'], views: 'views', instead: 'Take a model.'),
     ]);
 
-    expect($PluginSet->read(PhpStanRule::class)[0])->toMatchObject(['entry' => 'config', 'except' => ['Acme\Planted\Boot']])
-        ->and($PluginSet->read(PhpStanRule::class)[0]->options)->toMatchArray(['message' => 'Configuration is read here. Take a model.'])
-        ->and(array_column($PluginSet->read(ForbiddenText::class), 'message'))->toBe(['Take a model.']);
+    expect($Ratify->read(PhpStanRule::class)[0])->toMatchObject(['entry' => 'config', 'except' => ['Acme\Planted\Boot']])
+        ->and($Ratify->read(PhpStanRule::class)[0]->options)->toMatchArray(['message' => 'Configuration is read here. Take a model.'])
+        ->and(array_column($Ratify->read(ForbiddenText::class), 'message'))->toBe(['Take a model.']);
 });

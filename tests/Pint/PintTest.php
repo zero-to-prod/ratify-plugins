@@ -2,29 +2,29 @@
 
 use Tests\PhpStan\FixtureRuleTestCase;
 use Tests\Project;
-use Tests\Project\Layer;
-use Zerotoprod\Ratify\Architecture;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Contribution;
+use Zerotoprod\Ratify\InvalidDefinition;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\Pint\Pint;
 use Zerotoprod\RatifyPlugins\Pint\PintRule;
 
 /**
- * @param  list<Plugin>  $plugins
+ * @param  list<Contribution>  $contributions
  * @param  list<string>  $planted
  */
-function pintArchitecture(array $plugins, array $planted = []): Architecture
+function pintDefinition(array $contributions, array $planted = []): Ratify
 {
-    return new Architecture(FixtureRuleTestCase::root(), Layer::class, 'Acme\Fixture', 'app', planted: $planted, plugins: $plugins);
+    return new Ratify(FixtureRuleTestCase::root(), $contributions, ['Acme\Fixture' => 'app'], $planted);
 }
 
 /** @return array<string, string> the files that Pint is to have, by their paths */
-function pintFiles(Architecture $Architecture): array
+function pintFiles(Ratify $Ratify): array
 {
-    return $Architecture->plugin(Pint::class)->files($Architecture);
+    return $Ratify->tool(Pint::class)->files($Ratify);
 }
 
 it('writes the preset, the rules and what is left out', function () {
-    $files = pintFiles(pintArchitecture([
+    $files = pintFiles(pintDefinition([
         new Pint('laravel', exclude: ['docs']),
         new PintRule('strict_comparison'),
         new PintRule('array_syntax', ['syntax' => 'long']),
@@ -32,7 +32,7 @@ it('writes the preset, the rules and what is left out', function () {
     ], planted: ['app/Sources/*']));
 
     expect($files)->toHaveKeys(['pint.json'])
-        ->and(json_decode($files['pint.json'], true))->toBe([
+        ->and(json_decode($files['pint.json'], true))->toEqual([
             'preset' => 'laravel',
             // Pint takes a `*` as itself.
             'exclude' => ['docs', 'app/Sources/Mail', 'app/Sources/Pgsql'],
@@ -41,21 +41,21 @@ it('writes the preset, the rules and what is left out', function () {
 });
 
 it('writes no rules as an object, as Pint takes them by name', function () {
-    expect(pintFiles(pintArchitecture([new Pint('psr12')]))['pint.json'])->toContain('"rules": {}');
+    expect(pintFiles(pintDefinition([new Pint('psr12')]))['pint.json'])->toContain('"rules": {}');
 });
 
 it('has settings that show what a change does', function () {
-    $Architecture = pintArchitecture([new Pint('laravel', exclude: ['docs']), new PintRule('strict_comparison')]);
-    $Pint = $Architecture->plugin(Pint::class);
+    $Ratify = pintDefinition([new Pint('laravel', exclude: ['docs']), new PintRule('strict_comparison')]);
 
-    expect($Pint->settings($Architecture))->toBe(['preset' => 'laravel', 'exclude' => ['docs'], 'rules' => ['strict_comparison' => true]])
-        ->and($Pint->exclusions())->toBe(['exclude']);
+    expect(json_decode((string) json_encode($Ratify), true))
+        ->toHaveKey('tools.pint', ['preset' => 'laravel', 'exclude' => ['exclusion' => ['docs']]])
+        ->toHaveKey('contributions.'.PintRule::class.'.strict_comparison.value', ['name' => 'strict_comparison', 'value' => true]);
 });
 
 it('has pint.json as the definition of this package says', function () {
-    expect(pintFiles(Architecture::load(Project::root().'/architecture.php'))['pint.json'])->toBe(file_get_contents(Project::root().'/pint.json'));
+    expect(pintFiles(Ratify::load(Project::root().'/ratify.php'))['pint.json'])->toBe(file_get_contents(Project::root().'/pint.json'));
 });
 
 it('refuses two settings of one rule', function () {
-    pintArchitecture([new Pint('laravel'), new PintRule('concat_space'), new PintRule('concat_space', false)])->jsonSerialize();
-})->throws(InvalidArgumentException::class, 'concat_space');
+    pintDefinition([new Pint('laravel'), new PintRule('concat_space'), new PintRule('concat_space', false)]);
+})->throws(InvalidDefinition::class, 'concat_space');

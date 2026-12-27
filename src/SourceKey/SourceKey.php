@@ -3,11 +3,11 @@
 namespace Zerotoprod\RatifyPlugins\SourceKey;
 
 use InvalidArgumentException;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** Each key that a DataModel is built from is one that a property of it is read from, as any other is ignored without an error. */
-final readonly class SourceKey implements Plugin
+final readonly class SourceKey implements Preset
 {
     /** What builds a DataModel from an array. */
     private const array methods = ['from'];
@@ -42,7 +42,7 @@ final readonly class SourceKey implements Plugin
         in_array($dynamicKeys, self::dynamic, true) || throw new InvalidArgumentException("dynamicKeys is $dynamicKeys, which is none of ".implode(', ', self::dynamic).'.');
     }
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(SourceKeyRule::class, [
             'methods' => [...self::methods, ...$this->alsoMethods],

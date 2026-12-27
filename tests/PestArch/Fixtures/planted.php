@@ -2,14 +2,12 @@
 
 use Pest\Arch\Support\Composer;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 
 // What PlantedProject runs, in a process of its own.
 
-enum NoPlantedLayer: string {}
-
 $root = (string) getenv('PLANTED_PROJECT');
-[$plugins, $exemptions, $shapes, $rules, $coverage] = unserialize((string) file_get_contents("$root/plugins"));
+$define = unserialize((string) file_get_contents("$root/define"));
 
 // Of the lines that run here, for the coverage of the test that started it.
 if (($coverage_file = (string) getenv('PLANTED_COVERAGE')) !== '') {
@@ -31,13 +29,4 @@ foreach (Composer::userNamespaces() as $namespace) {
 
 $ClassLoader->addPsr4('Acme\Planted\\', "$root/src");
 
-$Architecture = new Architecture($root, NoPlantedLayer::class, 'Acme\Planted', 'src', $shapes, exemptions: $exemptions, plugins: $plugins, rules: $rules, coverage: $coverage);
-
-// Without shapes, every planted folder would be one without a shape.
-if ($shapes !== []) {
-    PestArch::register($Architecture);
-} else {
-    foreach (PestArch::tests($Architecture) as $ArchTest) {
-        $ArchTest->register($Architecture);
-    }
-}
+PestArch::register(new Ratify($root, $define, ['Acme\Planted' => 'src']));

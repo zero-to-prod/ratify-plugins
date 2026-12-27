@@ -3,11 +3,11 @@
 namespace Zerotoprod\RatifyPlugins\ForbiddenCall;
 
 use BackedEnum;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** Functions and methods that are not called. Register one for each reason. */
-final readonly class ForbiddenCall implements Plugin
+final readonly class ForbiddenCall implements Preset
 {
     /**
      * @param  string  $name  what an exemption calls it, as `ForbiddenCallRule:name`, and its identifier unless it has another
@@ -27,7 +27,7 @@ final readonly class ForbiddenCall implements Plugin
         private ?string $identifier = null,
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(
             ForbiddenCallRule::class,

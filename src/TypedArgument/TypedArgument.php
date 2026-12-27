@@ -3,11 +3,11 @@
 namespace Zerotoprod\RatifyPlugins\TypedArgument;
 
 use BackedEnum;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** What some calls are given is a class of some folders, or what is read from one, so that it has a declared shape. Register one for each kind of call. */
-final readonly class TypedArgument implements Plugin
+final readonly class TypedArgument implements Preset
 {
     /**
      * It is off in a project that has every layer of `from` among the `absentLayers` of PhpStan, as there is nothing to give instead.
@@ -31,7 +31,7 @@ final readonly class TypedArgument implements Plugin
         private ?string $identifier = null,
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(TypedArgumentRule::class, [
             'message' => $this->message, 'from' => $this->from, 'calls' => $this->calls,

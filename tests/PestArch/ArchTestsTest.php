@@ -2,13 +2,12 @@
 
 use Tests\PestArch\PlantedProject;
 use Tests\Project;
-use Zerotoprod\Ratify\Architecture;
 use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\InvalidDefinition;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
-
-enum NoArchTestLayer: string {}
 
 /** @return array<string, string> a class that breaks each rule, and a view that does */
 function brokenProject(): array
@@ -31,24 +30,34 @@ function plantedArchTests(): array
     ];
 }
 
+/**
+ * @param  array<string, bool>  $results
+ * @return array<string, bool> without the tests of the definition itself */
+function archResults(array $results): array
+{
+    return array_diff_key($results, ['it has no problems in the definition' => true, 'it loads every class' => true]);
+}
+
 it('fails for what is planted, and for nothing else', function () {
-    expect(PlantedProject::results(brokenProject(), [new PestArch, ...plantedArchTests()]))->toBe([
+    expect(archResults(PlantedProject::results(brokenProject(), [new PestArch, ...plantedArchTests()])))->toEqual([
         'functions' => false, 'otherFunctions' => true, 'text' => false, 'otherText' => true,
     ]);
 });
 
 it('gives each its exemption', function () {
-    $results = PlantedProject::results(brokenProject(), [new PestArch, ...plantedArchTests()], [
-        new Exemption(['functions'], ['Acme\Planted\Broken'], 'A class.'),
-        new Exemption(['text'], ['views/broken.blade.php'], 'A file.'),
+    $results = PlantedProject::results(brokenProject(), [
+        new PestArch, ...plantedArchTests(),
+        new Exemption('functions', 'Acme\Planted\Broken', 'A class.'),
+        new Exemption('text', 'views/broken.blade.php', 'A file.'),
     ]);
 
-    expect($results)->toHaveCount(4)->each->toBeTrue();
+    expect(archResults($results))->toHaveCount(4)->each->toBeTrue();
 });
 
 it('fails when there is no file to look for the text in', function () {
-    expect(PlantedProject::results(['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.txt' => ''], [new PestArch, new ForbiddenText('text', 'views', '/one/', 'Do not.')]))
-        ->toBe(['text' => false]);
+    $results = PlantedProject::results(['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.txt' => ''], [new PestArch, new ForbiddenText('text', 'views', '/one/', 'Do not.')]);
+
+    expect(archResults($results))->toBe(['text' => false]);
 });
 
 it('refuses a pattern that is not one', function () {
@@ -56,20 +65,22 @@ it('refuses a pattern that is not one', function () {
 });
 
 /** @param  list<Exemption>  $exemptions */
-function archTestArchitecture(array $exemptions = [], string $text = 'text'): Architecture
+function archTestDefinition(array $exemptions = [], string $text = 'text'): Ratify
 {
-    return new Architecture(Project::root().'/tests/Project', NoArchTestLayer::class, 'Acme\Fixture', 'app', exemptions: $exemptions, plugins: [
-        new PestArch, new ForbiddenFunctions('functions', ['exit']), new ForbiddenText($text, 'resources/views', '/one/', 'Do not.'),
-    ]);
+    return new Ratify(Project::root().'/tests/Project', [
+        new PestArch, new ForbiddenFunctions('functions', ['exit']), new ForbiddenText($text, 'resources/views', '/one/', 'Do not.'), ...$exemptions,
+    ], ['Acme\Fixture' => 'app']);
 }
 
 it('knows an arch test by its name, and refuses a misspelled one', function () {
-    expect(archTestArchitecture([new Exemption(['functions', 'text', PestArch::phpPreset], ['app'], 'A test.')])->exemptions)->toHaveCount(1)
-        ->and(fn () => archTestArchitecture([new Exemption(['function'], ['app'], 'A test.')]))
-        ->toThrow(InvalidArgumentException::class, 'exemptions names function, which is a rule of none of the tools: pest.');
+    $Ratify = archTestDefinition([new Exemption(['functions', 'text', PestArch::phpPreset], 'app', 'A test.')]);
+
+    expect($Ratify->off($Ratify->tool(PestArch::class)))->toHaveCount(3)
+        ->and(fn () => archTestDefinition([new Exemption('function', 'app', 'A test.')]))
+        ->toThrow(InvalidDefinition::class, 'exemptions names function, which is not a Rule, and is a rule of none of the tools: pest.');
 });
 
 it('refuses two of different kinds with one name', function () {
-    expect(fn () => archTestArchitecture(text: 'functions')->jsonSerialize())->toThrow(InvalidArgumentException::class, 'Two arch tests are named functions.')
-        ->and(fn () => archTestArchitecture(text: PestArch::phpPreset)->jsonSerialize())->toThrow(InvalidArgumentException::class);
+    expect(fn () => archTestDefinition(text: 'functions')->jsonSerialize())->toThrow(InvalidArgumentException::class, 'Two arch tests are named functions.')
+        ->and(fn () => archTestDefinition(text: PestArch::phpPreset)->jsonSerialize())->toThrow(InvalidArgumentException::class);
 });

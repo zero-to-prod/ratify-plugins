@@ -5,17 +5,17 @@ namespace Zerotoprod\RatifyPlugins\HeadersAreModels;
 use BackedEnum;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Request as RequestFacade;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 use Zerotoprod\RatifyPlugins\ModelConstruction\ModelConstruction;
 
 /** Headers are read by a model, which is built from all of them. */
-final readonly class HeadersAreModels implements Plugin
+final readonly class HeadersAreModels implements Preset
 {
     /** @param  BackedEnum|string  $headers  the folder or namespace of the header models */
     public function __construct(private BackedEnum|string $headers) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         $message = 'Build a header DataModel from $Request->header().';
 

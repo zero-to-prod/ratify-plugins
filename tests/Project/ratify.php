@@ -17,7 +17,7 @@ use Acme\Fixture\Values\RevisionValue;
 use Illuminate\Database\Eloquent\Model;
 use PhpParser\Node\Expr\Match_;
 use Tests\Project\Layer;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\AdapterOutsideAction\AdapterOutsideAction;
 use Zerotoprod\RatifyPlugins\ApiCall\ApiCall;
 use Zerotoprod\RatifyPlugins\ArithmeticOnName\ArithmeticOnName;
@@ -43,15 +43,12 @@ use Zerotoprod\RatifyPlugins\Storage\Storage;
  * The project that the fixtures of the rules are written for. It sets up each rule that a test runs over them with FixtureRuleTestCase, and takes
  * nothing from the project that the plugins are in. tests/PhpStan/Foreign/ is another, which shows that the rules work on other names.
  */
-return new Architecture(
+return new Ratify(
     root: __DIR__,
-    layers: Layer::class,
-    namespace: 'Acme\Fixture',
-    path: 'app',
-    plugins: [
+    define: [
         new PestArch,
         // Only our rules, and what stops them.
-        new PhpStan(level: 0, paths: ['app']),
+        new PhpStan(level: 0, paths: ['app'], layers: Layer::class),
         // What checks the parameters that RequestsAreInjected asks for. No test runs it here.
         new Rector(paths: ['app']),
         new DataModels(DataModel::class, in: [Layer::headers, Layer::requests, Layer::responses]),
@@ -80,4 +77,5 @@ return new Architecture(
         new SourceKey(attribute: Source::class),
         new Storage(stores: ['session' => ['keyEnum' => SessionKey::class, 'keysChecked' => 'everywhere', 'valuesFrom' => [Layer::sessionDataModels]], 'cache' => ['keyEnum' => CacheKey::class, 'keysChecked' => 'queries']]),
     ],
+    source: ['Acme\Fixture' => 'app'],
 );

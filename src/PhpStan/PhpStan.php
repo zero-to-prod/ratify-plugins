@@ -13,10 +13,13 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use RuntimeException;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Exclusion;
+use Zerotoprod\Ratify\Off;
 use Zerotoprod\Ratify\OwnsRules;
+use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Tool;
-use Zerotoprod\RatifyPlugins\Leaf;
+use Zerotoprod\RatifyPlugins\Found;
 
 /**
  * PHPStan, with our rules. phpstan.php includes what file() writes.
@@ -25,8 +28,6 @@ use Zerotoprod\RatifyPlugins\Leaf;
  */
 final readonly class PhpStan implements OwnsRules, Tool
 {
-    use Leaf;
-
     /** The classes that have a role in Laravel. Those that a project gives to the role are added. */
     private const array classes = [
         'http' => [Http::class, PendingRequest::class, Factory::class],
@@ -38,6 +39,7 @@ final readonly class PhpStan implements OwnsRules, Tool
      * @param  list<string>  $excludePaths  from the root, besides what is planted
      * @param  string  $identifierPrefix  what the identifiers of our rules begin with
      * @param  list<string>  $absentLayers  layers that rules ask for and the project does not have. A rule finds nothing in one, so any other that is missing is refused
+     * @param  class-string<BackedEnum>|null  $layers  the folders, by namespace, in which `<Name>` is one segment. A rule knows one by the name of its case
      */
     public function __construct(
         private int $level,
@@ -45,6 +47,7 @@ final readonly class PhpStan implements OwnsRules, Tool
         private array $excludePaths = [],
         private string $identifierPrefix = 'app',
         private array $absentLayers = [],
+        private ?string $layers = null,
     ) {}
 
     public function key(): string
@@ -52,19 +55,18 @@ final readonly class PhpStan implements OwnsRules, Tool
         return 'phpstan';
     }
 
-    public function settings(Architecture $Architecture): array
+    public function settings(Ratify $Ratify): array
     {
-        $services = [];
+        $layers = [];
 
-        foreach ($Architecture->PluginSet->read(PhpStanService::class) as $PhpStanService) {
-            $services[self::basename($PhpStanService->class)] = $PhpStanService->arguments;
+        foreach ($this->cases() as $BackedEnum) {
+            $layers[$BackedEnum->name] = (string) $BackedEnum->value;
         }
 
-        $given = self::given($Architecture);
-        // Without its namespace, so that a rule that moves is not one that is gone and one that is new.
-        $given['rules'] = array_combine(array_map(self::basename(...), array_keys($given['rules'])), $given['rules']);
-
-        return ['level' => $this->level, 'paths' => $this->paths, 'excludePaths' => $this->excludePaths, 'identifierPrefix' => $this->identifierPrefix, 'absentLayers' => $this->absentLayers, ...$given, 'services' => $services];
+        return [
+            'level' => $this->level, 'paths' => $this->paths, 'excludePaths' => new Exclusion($this->excludePaths),
+            'identifierPrefix' => $this->identifierPrefix, 'layers' => $layers, 'absentLayers' => new Exclusion($this->absentLayers),
+        ];
     }
 
     public function reads(): array
@@ -72,17 +74,19 @@ final readonly class PhpStan implements OwnsRules, Tool
         return [PhpStanRule::class, PhpStanService::class, LayerRole::class, ClassRole::class];
     }
 
-    public function exclusions(): array
+    /** A rule that is on, one of its entries as `Rule:entry`, or an identifier of PHPStan's own. */
+    public function owns(string $rule, Ratify $Ratify): bool
     {
-        return ['excludePaths', 'absentLayers'];
+        // Those that begin with `arch.` are PestArch's, and what a Rule of the definition is named is its own.
+        return self::isIdentifier($rule) && preg_match('/^(?!arch\.)[a-z]\w*(?:\.\w+)+$/', $rule) === 1
+            && ! array_any($Ratify->read(Rule::class), fn (Rule $Rule): bool => $Rule->name === $rule)
+            || array_any($Ratify->read(PhpStanRule::class), fn (PhpStanRule $PhpStanRule): bool => in_array($rule, [$PhpStanRule->class, $PhpStanRule->key()], true));
     }
 
-    /** A rule that is on, one of its entries as `Rule:entry`, or an identifier of PHPStan's own. */
-    public function owns(string $rule, Architecture $Architecture): bool
+    /** @return list<BackedEnum> */
+    private function cases(): array
     {
-        // Those that begin with `arch.` are PestArch's.
-        return preg_match('/^(?!arch\.)[a-z]\w*(?:\.\w+)+$/', $rule) === 1
-            || array_any($Architecture->PluginSet->read(PhpStanRule::class), fn (PhpStanRule $PhpStanRule): bool => in_array($rule, [$PhpStanRule->class, $PhpStanRule->key()], true));
+        return $this->layers === null ? [] : $this->layers::cases();
     }
 
     /**
@@ -93,11 +97,11 @@ final readonly class PhpStan implements OwnsRules, Tool
      *
      * @throws RuntimeException when it cannot be written
      */
-    public function file(Architecture $Architecture, bool $exemptions = true): string
+    public function file(Ratify $Ratify, bool $exemptions = true): string
     {
         // JSON is valid neon.
-        $json = json_encode($this->config($Architecture, $exemptions), JSON_THROW_ON_ERROR);
-        $file = sys_get_temp_dir().'/architecture-'.substr(hash('sha256', $json), 0, 16).'.neon';
+        $json = json_encode($this->config($Ratify, $exemptions), JSON_THROW_ON_ERROR);
+        $file = sys_get_temp_dir().'/ratify-'.substr(hash('sha256', $json), 0, 16).'.neon';
 
         if (! is_file($file)) {
             // Renamed into place, as another process may be reading it.
@@ -109,29 +113,35 @@ final readonly class PhpStan implements OwnsRules, Tool
     }
 
     /** @return array<string, mixed> */
-    public function config(Architecture $Architecture, bool $exemptions = true): array
+    public function config(Ratify $Ratify, bool $exemptions = true): array
     {
-        $absolute = fn (string $path): string => "$Architecture->root/$path";
+        $absolute = fn (string $path): string => "$Ratify->root/$path";
+        // A folder has what is in it left out, and a file is itself.
+        $planted = array_map(fn (string $path): string => str_ends_with($path, '.php') ? $path : "$path/*", Found::planted($Ratify));
 
         /** @var array<string, mixed> */
         return self::escaped([
             'parameters' => [
                 'level' => $this->level,
                 'paths' => array_map($absolute, $this->paths),
-                'excludePaths' => array_map($absolute, [...array_map(fn (string $path): string => "$path/*", $Architecture->planted), ...$this->excludePaths]),
-                'ignoreErrors' => $exemptions ? $this->ignoreErrors($Architecture) : [],
+                'excludePaths' => array_map($absolute, [...$planted, ...$this->excludePaths]),
+                'ignoreErrors' => $exemptions ? $this->ignoreErrors($Ratify) : [],
             ],
-            'services' => [...$this->shared($Architecture), ...$this->rules($Architecture, $exemptions)],
+            'services' => [...$this->shared($Ratify), ...$this->rules($Ratify, $exemptions)],
         ]);
     }
 
     /** @return array<string, array<string, mixed>> the service of each check, and of the rule that places it. A rule is tagged with the class of its check, for tests */
-    private function rules(Architecture $Architecture, bool $exemptions): array
+    private function rules(Ratify $Ratify, bool $exemptions): array
     {
-        $exempt = $exemptions ? $Architecture->exempt($this) : [];
+        $exempt = [];
         $services = [];
 
-        foreach ($Architecture->PluginSet->read(PhpStanRule::class) as $index => $PhpStanRule) {
+        foreach ($exemptions ? $Ratify->off($this) : [] as $Off) {
+            $exempt[$Off->rule][] = "$Ratify->root/$Off->path";
+        }
+
+        foreach ($Ratify->read(PhpStanRule::class) as $index => $PhpStanRule) {
             $services["check$index"] = self::service($PhpStanRule->class, $PhpStanRule->options);
             $placed = self::service(PlacedRule::class, [
                 'in' => $PhpStanRule->in,
@@ -148,15 +158,15 @@ final readonly class PhpStan implements OwnsRules, Tool
     }
 
     /** @return list<array<string, mixed>> the services that every rule may use, and those that the rules of one plugin share */
-    private function shared(Architecture $Architecture): array
+    private function shared(Ratify $Ratify): array
     {
         return [
-            self::service(Places::class, ['layers' => $this->layers($Architecture), 'root' => $Architecture->root]),
-            self::service(Boundaries::class, ['classes' => array_merge_recursive(self::classes, self::given($Architecture)['classes'])]),
+            self::service(Places::class, ['layers' => $this->layers($Ratify), 'root' => $Ratify->root]),
+            self::service(Boundaries::class, ['classes' => array_merge_recursive(self::classes, self::given($Ratify)['classes'])]),
             self::service(Signature::class, []),
             ...array_map(
                 fn (PhpStanService $PhpStanService): array => self::service($PhpStanService->class, $PhpStanService->arguments),
-                $Architecture->PluginSet->read(PhpStanService::class),
+                $Ratify->read(PhpStanService::class),
             ),
         ];
     }
@@ -173,22 +183,25 @@ final readonly class PhpStan implements OwnsRules, Tool
     /**
      * @return array<string, list<string>> the namespaces of each layer, by its name
      *
-     * @throws InvalidArgumentException when a layer that the rules ask for is not there, as after its case is renamed, or one that is said to be absent is
+     * @throws InvalidArgumentException when a case has no folder, a layer that the rules ask for is not there, as after its case is renamed,
+     *                                  or one that is said to be absent is
      */
-    private function layers(Architecture $Architecture): array
+    private function layers(Ratify $Ratify): array
     {
-        self::refuseMissing($Architecture);
+        self::refuseMissing($Ratify);
         $layers = [];
 
-        foreach ($Architecture->layers::cases() as $BackedEnum) {
+        foreach ($this->cases() as $BackedEnum) {
+            Found::paths($Ratify, (string) $BackedEnum->value) !== []
+                || throw new InvalidArgumentException("$this->layers::$BackedEnum->name names $BackedEnum->value, and there is no such folder.");
             $layers[$BackedEnum->name] = [(string) $BackedEnum->value];
         }
 
-        foreach (self::given($Architecture)['roles'] as $role => $cases) {
+        foreach (self::given($Ratify)['roles'] as $role => $cases) {
             $layers[$role] = array_map(fn (BackedEnum $BackedEnum): string => (string) $BackedEnum->value, $cases);
         }
 
-        $asked = array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $Architecture->PluginSet->read(PhpStanRule::class))));
+        $asked = array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $Ratify->read(PhpStanRule::class))));
         $wrong = array_filter($this->absentLayers, fn (string $layer): bool => isset($layers[$layer]) || ! in_array($layer, $asked, true));
         $wrong === [] || throw new InvalidArgumentException('absentLayers has what is there, or what no rule asks for: '.implode(', ', $wrong).'.');
         $missing = array_diff($asked, array_keys($layers), $this->absentLayers);
@@ -199,13 +212,13 @@ final readonly class PhpStan implements OwnsRules, Tool
     }
 
     /** @throws InvalidArgumentException when a rule is about a namespace that has no folder or class in the project. layers() refuses a layer */
-    private static function refuseMissing(Architecture $Architecture): void
+    private static function refuseMissing(Ratify $Ratify): void
     {
-        $root = $Architecture->Shapes->namespace;
+        $roots = array_keys($Ratify->Source->roots);
 
-        foreach ($Architecture->PluginSet->read(PhpStanRule::class) as $PhpStanRule) {
+        foreach ($Ratify->read(PhpStanRule::class) as $PhpStanRule) {
             foreach ($PhpStanRule->mustExist as $place) {
-                // Architecture refuses a case without a folder.
+                // layers() refuses a case without a folder.
                 if ($place instanceof BackedEnum || Places::isLayer($place)) {
                     continue;
                 }
@@ -213,31 +226,20 @@ final readonly class PhpStan implements OwnsRules, Tool
                 // `**` is any number of folders, which is not looked for below what comes before it.
                 $namespace = (string) preg_replace('/\\\\[^\\\\]*\*\*.*$/', '', trim($place, '\\'));
 
-                str_starts_with("$namespace\\", "$root\\") && $Architecture->paths($namespace) !== []
-                    || throw new InvalidArgumentException("{$PhpStanRule->key()} is about $place, which is neither a layer nor a folder or class of $root, so it would report nothing.");
+                array_any($roots, fn (string $root): bool => str_starts_with("$namespace\\", "$root\\")) && Found::paths($Ratify, $namespace) !== []
+                    || throw new InvalidArgumentException("{$PhpStanRule->key()} is about $place, which is neither a layer nor a folder or class of ".implode(' or ', $roots).', so it would report nothing.');
             }
         }
     }
 
     /** @return list<array<string, string|bool>> */
-    private function ignoreErrors(Architecture $Architecture): array
+    private function ignoreErrors(Ratify $Ratify): array
     {
-        $ignored = [];
-
-        foreach ($Architecture->exemptions as $Exemption) {
-            foreach (array_filter($Exemption->rules, fn (string $rule): bool => $this->owns($rule, $Architecture) && self::isIdentifier($rule)) as $identifier) {
-                // Not the folders that a <Name> finds, as PHPStan reports each path where there is nothing to ignore.
-                foreach (array_merge([], ...array_map($Architecture->patterns(...), $Exemption->in)) as $pattern) {
-                    $ignored[] = [
-                        'identifier' => $identifier,
-                        'path' => str_ends_with($pattern, '.php') ? $pattern : "$pattern/*",
-                        ...$Exemption->mayBeUnused ? ['reportUnmatched' => false] : [],
-                    ];
-                }
-            }
-        }
-
-        return $ignored;
+        return array_values(array_map(fn (Off $Off): array => [
+            'identifier' => $Off->rule,
+            'path' => "$Ratify->root/$Off->path".(str_ends_with($Off->path, '.php') ? '' : '/*'),
+            ...$Off->optional ? ['reportUnmatched' => false] : [],
+        ], array_filter($Ratify->off($this), fn (Off $Off): bool => self::isIdentifier($Off->rule))));
     }
 
     /**
@@ -248,12 +250,11 @@ final readonly class PhpStan implements OwnsRules, Tool
      *
      * @throws InvalidArgumentException when two rules have one name, by which the JSON knows them
      */
-    private static function given(Architecture $Architecture): array
+    private static function given(Ratify $Ratify): array
     {
-        $PluginSet = $Architecture->PluginSet;
         [$rules, $roles, $roleClasses] = [[], [], []];
 
-        foreach ($PluginSet->read(PhpStanRule::class) as $PhpStanRule) {
+        foreach ($Ratify->read(PhpStanRule::class) as $PhpStanRule) {
             $rules[$PhpStanRule->class] = $PhpStanRule->entry === null
                 ? $PhpStanRule->settings()
                 : [...$rules[$PhpStanRule->class] ?? [], $PhpStanRule->entry => $PhpStanRule->settings()];
@@ -267,11 +268,11 @@ final readonly class PhpStan implements OwnsRules, Tool
             $classes[$name] = $class;
         }
 
-        foreach ($PluginSet->read(LayerRole::class) as $LayerRole) {
+        foreach ($Ratify->read(LayerRole::class) as $LayerRole) {
             $roles[$LayerRole->name] = $LayerRole->layers;
         }
 
-        foreach ($PluginSet->read(ClassRole::class) as $ClassRole) {
+        foreach ($Ratify->read(ClassRole::class) as $ClassRole) {
             $roleClasses[$ClassRole->name] = $ClassRole->classes;
         }
 

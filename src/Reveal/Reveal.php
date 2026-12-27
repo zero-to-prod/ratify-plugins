@@ -3,11 +3,11 @@
 namespace Zerotoprod\RatifyPlugins\Reveal;
 
 use BackedEnum;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** A sensitive value is opened only where it is sent or stored. */
-final readonly class Reveal implements Plugin
+final readonly class Reveal implements Preset
 {
     /** The layers that send or store, where any of them may be opened. */
     private const array except = ['values', 'integrations', 'casts'];
@@ -20,7 +20,7 @@ final readonly class Reveal implements Plugin
      */
     public function __construct(private array $alsoAllowedIn = [], private string $method = 'reveal') {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(RevealRule::class, ['method' => $this->method, 'allowedIn' => $this->alsoAllowedIn], except: self::except, needs: ['values'])];
     }

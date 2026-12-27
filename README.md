@@ -36,12 +36,12 @@ Plugins for [ratify](https://github.com/zero-to-prod/ratify), which holds one de
 
 Four of them are tools, which read the definition: PHPStan, Rector, Pest and Pint. The others are rules that those tools check, made for
 projects that are laid out as Laravel's are and keep pure data apart from what does something. Take the ones you want: each is a line in
-`architecture.php`.
+`ratify.php`.
 
 ## Requirements
 
 - PHP 8.4 or higher.
-- `zero-to-prod/ratify` 1.6 or higher.
+- `zero-to-prod/ratify` 2.0 or higher.
 - The tools that you register. Each is only suggested, and a definition loads without the ones that it does not name:
 
 | Tool | Packages |
@@ -99,14 +99,15 @@ You can automatically publish documentation by adding the following to your `com
 
 ### The definition
 
-Return the definition from `architecture.php`, at the root of the project:
+Return the definition from `ratify.php`, at the root of the project:
 
 ```php
 <?php
 
 use App\Layer;
 use App\Traits\DataModel;
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Covers;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\DataModels\DataModels;
 use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
 use Zerotoprod\RatifyPlugins\InlineDecision\InlineDecision;
@@ -115,22 +116,24 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\Pint\Pint;
 use Zerotoprod\RatifyPlugins\Rector\Rector;
 
-return new Architecture(
+return new Ratify(
     root: __DIR__,
-    layers: Layer::class,
-    namespace: 'App',
-    path: 'app',
-    plugins: [
+    define: [
+        new Covers(Layer::app),
         new PestArch,
-        new PhpStan(level: 9, paths: ['app', 'tests']),
+        new PhpStan(level: 9, paths: ['app', 'tests'], layers: Layer::class),
         new Rector(paths: ['app', 'tests']),
         new Pint(preset: 'laravel'),
         new DataModels(DataModel::class, in: [Layer::dataModels]),
         new InlineDecision,
         new ForbiddenCode('todo', message: 'Remove the to-do marker.', comments: '/\bTODO\b/'),
     ],
+    source: ['App' => 'app'],
 );
 ```
+
+What `define` takes, such as `Shape`, `Rule`, `Covers` and `Exemption`, is described by [ratify](https://github.com/zero-to-prod/ratify).
+`vendor/bin/ratify` writes the files of the tools and lists what is wrong with the definition. Run `vendor/bin/ratify --test` in CI.
 
 `Layer` is an enum of your own, with a case for each folder that [the rules ask for](#layers):
 
@@ -157,15 +160,15 @@ includes:
 ```php
 <?php // phpstan.php
 
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 
-$Architecture = Architecture::load(__DIR__.'/architecture.php');
+$Ratify = Ratify::load(__DIR__.'/ratify.php');
 
-return ['includes' => [$Architecture->plugin(PhpStan::class)->file($Architecture)]];
+return ['includes' => [$Ratify->tool(PhpStan::class)->file($Ratify)]];
 ```
 
-The level and the paths are in the definition, so leave them out of `phpstan.neon`. An error of a rule has the identifier `app.<name>`, or
+The level, the paths and the layers are in the definition, so leave them out of `phpstan.neon`. An error of a rule has the identifier `app.<name>`, or
 begins with the `identifierPrefix` that you give.
 
 ### Rector
@@ -173,12 +176,12 @@ begins with the `identifierPrefix` that you give.
 ```php
 <?php // rector.php
 
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\Rector\Rector;
 
-$Architecture = Architecture::load(__DIR__.'/architecture.php');
+$Ratify = Ratify::load(__DIR__.'/ratify.php');
 
-return $Architecture->plugin(Rector::class)->configure($Architecture);
+return $Ratify->tool(Rector::class)->configure($Ratify);
 ```
 
 `configure()` returns Rector's own builder, so anything that it can do may follow.
@@ -190,23 +193,18 @@ One test file registers every arch test. **Without it none of them runs, and not
 ```php
 <?php // tests/ArchitectureTest.php
 
-use Zerotoprod\Ratify\Architecture;
+use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 
-PestArch::register(Architecture::load(dirname(__DIR__).'/architecture.php'));
+PestArch::register(Ratify::load(dirname(__DIR__).'/ratify.php'));
 ```
 
 If other tests load files that declare functions, call `PestArch::listFunctions()` in `tests/Pest.php`, so that Pest lists those of the project first.
 
 ### Pint
 
-Pint reads only `pint.json`, so the plugin writes that file. Do so whenever the definition changes, and check in CI that it is up to date:
-
-```php
-foreach ($Architecture->plugin(Pint::class)->files($Architecture) as $path => $contents) {
-    file_put_contents("$Architecture->root/$path", $contents);
-}
-```
+Pint reads only `pint.json`, so the plugin writes that file. Run `vendor/bin/ratify` whenever the definition changes, and
+`vendor/bin/ratify --test` in CI to check that it is up to date.
 
 ## What a project provides
 
@@ -251,16 +249,16 @@ Some rules ask what a class is rather than where it is. A plugin says so, or you
 
 ## Plugins
 
-The docblock of each constructor says what every argument does. Most take a `$tip`, a line of advice that is printed under each error.
+A plugin is a `Tool`, a `Preset` that brings others, or both. The docblock of each constructor says what every argument does. Most take a `$tip`, a line of advice that is printed under each error.
 An argument that would make a rule report less without saying so, such as a misspelled option, is refused.
 
 ### Tools
 
 | Plugin | Arguments | What it does |
 | --- | --- | --- |
-| `PhpStan` | `level`, `paths`, `excludePaths`, `identifierPrefix`, `absentLayers` | Gives PHPStan its settings and the rules below |
-| `Rector` | `paths` | Has Rector write what it can of the rules and shapes that are to be fixed. `RectorRule` and `RectorSet` add others |
-| `PestArch` | none | Registers an arch test for each shape and rule. `ForbiddenFunctions` and `ForbiddenText` add others |
+| `PhpStan` | `level`, `paths`, `excludePaths`, `identifierPrefix`, `absentLayers`, `layers` | Gives PHPStan its settings and the rules below |
+| `Rector` | `paths` | Has Rector write what it can of what is asked and is to be fixed. `RectorRule` and `RectorSet` add others |
+| `PestArch` | none | Registers an arch test for each rule, and one that fails for a problem of the definition. `ForbiddenFunctions` and `ForbiddenText` add others |
 | `Pint` | `preset`, `exclude` | Writes `pint.json`. `PintRule` sets a rule |
 
 ### Rules for one thing, registered once for each reason
@@ -299,11 +297,20 @@ An argument that would make a rule report less without saying so, such as a miss
 
 ### Exemptions
 
-An exemption names a rule by its class, by its class and entry, or by an identifier of the tool:
+An `Exemption` names what a `Shape` asks by the class of the expectation, a `Rule` by its name, and a rule of a tool by its class, its class
+and entry, or an identifier of the tool:
 
 ```php
-new Exemption([ForbiddenCodeRule::class.':todo', RevealRule::class, 'property.uninitializedReadonly'], in: ['tests'], because: 'Tests reveal what they check.'),
+new Exemption([ForbiddenCodeRule::class.':todo', RevealRule::class, 'property.uninitializedReadonly'], in: 'tests', because: 'Tests reveal what they check.'),
 ```
+
+PHPStan reports an identifier that has nothing to ignore in a folder, unless the exemption is `optional`.
+
+### What checks what
+
+`PestArch` checks every expectation but `ParametersInjected` and `ParametersOrdered`, which only `Rector` does: its dry run fails for what
+it would write, and it refuses one that is not to be fixed. So a plugin that brings one, such as `RequestsAreInjected`, needs `Rector`.
+Rector also writes `IsFinal`, `IsReadonly`, `UsesTraits` and `HasAttributes`, which another tool has to check.
 
 ## Writing a rule
 
@@ -321,13 +328,33 @@ new PhpStanRule(NoSleepRule::class, options: ['seconds' => 1], in: [Layer::actio
 
 - The plugins and tools, with their constructors, and the values that a tool reads: `PhpStanRule`, `PhpStanService`, `LayerRole`, `ClassRole`,
   `RectorRule`, `RectorSet`, `PintRule`, `ArchTest`, `ForbiddenFunctions` and `ForbiddenText`.
-- What a rule is written with: `Leaf`, `NodeCheck`, `FileCheck`, `Finding`, `Call`, `Syntax`, `Places`, `Place`, `Boundaries`, `Signature`,
+- What a rule is written with: `NodeCheck`, `FileCheck`, `Finding`, `Call`, `Syntax`, `Places`, `Place`, `Boundaries`, `Signature`,
   `EnumCases`, `Functions` and `ImportsClasses`.
 - The names of the rule classes, as exemptions use them. Their constructors are not.
 
 Everything else is marked `@internal`, and may change in any version. The classes that test the rules are not installed.
 
 ## After an upgrade
+
+### From 1.x
+
+This version needs `zero-to-prod/ratify` 2.0, whose [README](https://github.com/zero-to-prod/ratify#upgrading) lists what changed in the
+definition. Of these plugins:
+
+| Before | Now |
+| --- | --- |
+| `architecture.php`, `new Architecture(...)` | `ratify.php`, `new Ratify(root, define, source)` |
+| `layers:` of the definition | `layers:` of `PhpStan` |
+| `plugins`, `shapes`, `rules`, `exemptions` | `define`, one list |
+| `$Architecture->plugin(Rector::class)` | `$Ratify->tool(Rector::class)` |
+| A file that calls `$Architecture->files()` | `vendor/bin/ratify` |
+| `Leaf` and `plugins()` on a plugin of your own | `Preset` and `define()`, or `Contribution` and `key()` |
+| `rule:<name>` in an exemption | The name of the `Rule`, or the class of the expectation |
+| `register(Architecture)` of an `ArchTest` | `register(Ratify)` |
+
+Folders are no longer accounted for by having a shape. Give them to `Covers`.
+
+### Of any version
 
 PHPStan does not see that the class of a rule has changed, and keeps its old results. Clear them after a new version of this package:
 
@@ -356,7 +383,7 @@ docker run --rm -v "$PWD":/app ratify-plugins-8.4 sh -c 'composer update && comp
 Through the file sharing of Docker on a Mac, a test may now and then fail with `Laravel framework bootstrap failed`. Run it again: the workers write
 one cache of Testbench, and that is not safe there as it is on Linux.
 
-This package is checked by its own plugins. Its definition is `architecture.php`, and `composer fix` writes `pint.json` from it.
+This package is checked by its own plugins. Its definition is `ratify.php`, and `composer fix` writes `pint.json` from it.
 
 - `tests/Project` is the project that the fixtures of the rules are written for.
 - `tests/PhpStan/Foreign` is another, with other names, which shows that a rule works from its configuration alone. Each plugin plants what breaks

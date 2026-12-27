@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
-use Zerotoprod\Ratify\Plugin;
+use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\ClassRole;
 use Zerotoprod\RatifyPlugins\PhpStan\Functions;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
@@ -28,7 +28,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
  *
  * What is used nowhere, as none of its places has a folder, is not reported, as there would be nowhere to move it.
  */
-final readonly class AdapterOutsideAction implements Plugin
+final readonly class AdapterOutsideAction implements Preset
 {
     /** Classes that lead out of the application, beside its own adapters. */
     private const array outside = [
@@ -69,7 +69,7 @@ final readonly class AdapterOutsideAction implements Plugin
         private ?string $tip = null,
     ) {}
 
-    public function plugins(): array
+    public function define(): array
     {
         return [new PhpStanRule(AdapterOutsideActionRule::class, [
             'allowedIn' => $this->allowedIn,
