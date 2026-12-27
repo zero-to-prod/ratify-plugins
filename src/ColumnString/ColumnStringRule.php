@@ -285,8 +285,8 @@ final class ColumnStringRule implements NodeCheck
     /** The case naming the column in the enum of the model's table, if only one has it. */
     private function caseOf(string $model, string $column): ?BackedEnum
     {
+        /** @var Model $Model */
         $Model = $this->ReflectionProvider->getClass($model)->getNativeReflection()->newInstanceWithoutConstructor();
-        assert($Model instanceof Model);
         // Reads #[Table], which the constructor would.
         $Model->initializeModelAttributes();
 
