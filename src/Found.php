@@ -35,7 +35,7 @@ final readonly class Found
     /** @return list<string> those of what is planted */
     public static function planted(Ratify $Ratify): array
     {
-        return array_merge([], ...array_map(fn (string $name): array => self::paths($Ratify, $name), $Ratify->planted));
+        return array_merge([], ...array_map(fn (string $name): array => self::paths($Ratify, $name), $Ratify->skipping));
     }
 
     /**

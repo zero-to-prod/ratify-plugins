@@ -2,14 +2,14 @@
 
 use Pest\Arch\Support\UserDefinedFunctions;
 use Tests\PestArch\PlantedProject;
-use Zerotoprod\Ratify\Exemption;
-use Zerotoprod\Ratify\Expectations\HasSuffix;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsKind;
-use Zerotoprod\Ratify\Expectations\MayUse;
-use Zerotoprod\Ratify\Expectations\ParametersOrdered;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Exempt;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeOfKind;
+use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\OrderParametersBy;
+use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\Kind;
-use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Not;
@@ -30,9 +30,9 @@ function countingProject(string $declaration): array
 }
 
 /** What no shape can say: it is of the classes that implement an interface, wherever they are. */
-function countables(bool $optional = false, string $interface = 'Countable'): Rule
+function countables(bool $optional = false, string $interface = 'Countable'): EveryClass
 {
-    return new Rule('countables', new Implementing($interface), [new IsFinal, new HasSuffix('Thing')], 'So.', optional: $optional);
+    return new EveryClass(new Implementing($interface), must: [new BeFinal, new HaveSuffix('Thing')], because: 'So.', name: 'countables', mayMatchNothing: $optional);
 }
 
 it('passes and fails a rule that no shape can write', function (string $declaration, bool $isFinal) {
@@ -48,23 +48,23 @@ it('fails for a rule that selects nothing, unless it may', function (bool $optio
 })->with(['required' => false, 'optional' => true]);
 
 it('leaves out what a rule is exempt from', function () {
-    $results = PlantedProject::results(countingProject(''), [new PestArch, countables(), new Exemption('countables', 'Acme\Planted\One\CountsThing', 'A test.')]);
+    $results = PlantedProject::results(countingProject(''), [new PestArch, countables(), new Exempt('Acme\Planted\One\CountsThing', from: 'countables', because: 'A test.')]);
 
     expect($results)->not->toHaveKey('countables')->and($results['it has no problems in the definition'])->toBeTrue();
 });
 
 it('asks all that a rule expects in its one test', function () {
-    $Rule = new Rule('countables', new Implementing('Countable'), [new IsFinal, new HasSuffix('Other')], 'So.');
+    $Rule = new EveryClass(new Implementing('Countable'), must: [new BeFinal, new HaveSuffix('Other')], because: 'So.', name: 'countables');
 
     expect(PlantedProject::results(countingProject('final'), [new PestArch, $Rule])['countables'])->toBeFalse();
 });
 
 it('has no test for what only another tool checks', function () {
-    $Ordered = new ParametersOrdered(['First']);
+    $Ordered = new OrderParametersBy(['First']);
     $results = PlantedProject::results(countingProject('final'), [
         new PestArch, new Rector(['src']), new ForbiddenFunctions('functions', ['exit']),
-        new Rule('ordered', new Implementing('Countable'), [$Ordered], 'So.'),
-        new Rule('both', new Implementing('Countable'), [new IsFinal, $Ordered], 'So.'),
+        new EveryClass(new Implementing('Countable'), must: [$Ordered], because: 'So.', name: 'ordered'),
+        new EveryClass(new Implementing('Countable'), must: [new BeFinal, $Ordered], because: 'So.', name: 'both'),
     ]);
 
     expect($results)->not->toHaveKey('ordered')
@@ -80,7 +80,7 @@ it('keeps the list of functions from when it was first asked', function () {
 
 it('asks each folder that a name stands for what is bound for it', function (string $uses, bool $passes) {
     $file = fn (string $folder, string $type): string => "<?php\n\nnamespace Acme\Planted\\$folder;\n\nclass One { public ?\Acme\Planted\\$type \$one; }\n";
-    $Rule = new Rule('systems', new In('Acme\Planted\Systems\<S>'), [new MayUse(['Acme\Planted\Sources\<S>'])], 'So.');
+    $Rule = new EveryClass(new In('Acme\Planted\Systems\<S>'), must: [new UseOnly(['Acme\Planted\Sources\<S>'])], because: 'So.', name: 'systems');
 
     $results = PlantedProject::results([
         'src/Systems/Mail/One.php' => $file('Systems\Mail', 'Sources\Mail\Thing'),
@@ -96,7 +96,7 @@ it('asks each folder that a name stands for what is bound for it', function (str
 it('fails for a file without a class that something is asked of', function () {
     $results = PlantedProject::results(
         ['src/Kept/One.php' => "<?php\n\nnamespace Acme\Planted\Kept;\n\nclass One {}\n", 'src/Kept/functions.php' => "<?php\n\nnamespace Acme\Planted\Kept;\n\nfunction one(): void {}\n"],
-        [new PestArch, new Rule('unused', new Not(new In('Acme\Planted\Other')), new IsKind(Kind::Class_), 'So.')],
+        [new PestArch, new EveryClass(new Not(new In('Acme\Planted\Other')), must: new BeOfKind(Kind::Class_), because: 'So.', name: 'unused')],
     );
 
     expect($results['unused'])->toBeFalse()->and($results['it loads every class'])->toBeTrue();

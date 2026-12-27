@@ -3,14 +3,14 @@
 namespace Zerotoprod\RatifyPlugins\DataModels;
 
 use BackedEnum;
-use Zerotoprod\Ratify\Expectations\IsFinal;
-use Zerotoprod\Ratify\Expectations\IsKind;
-use Zerotoprod\Ratify\Expectations\IsReadonly;
-use Zerotoprod\Ratify\Expectations\MustExtend;
-use Zerotoprod\Ratify\Expectations\UsesTraits;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Expectations\BeFinal;
+use Zerotoprod\Ratify\Expectations\BeOfKind;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\ExtendNothing;
+use Zerotoprod\Ratify\Expectations\UseTraits;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Preset;
-use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\OfKind;
@@ -32,13 +32,13 @@ final readonly class DataModels implements Preset
         return [
             new ClassRole('dataModel', [$this->trait]),
             // What a folder without files breaks is for coverage to say.
-            new Rule('dataModels.kind', new In(...$this->in), [new IsKind(Kind::Class_)], $because, optional: true),
-            new Rule(
-                'dataModels',
+            new EveryClass(new In(...$this->in), must: [new BeOfKind(Kind::Class_)], because: $because, name: 'dataModels.kind', mayMatchNothing: true),
+            new EveryClass(
                 new AllOf(new In(...$this->in), new OfKind(Kind::Class_)),
-                [new IsFinal, new IsReadonly, new MustExtend(null), new UsesTraits([$this->trait])],
-                $because,
-                optional: true,
+                must: [new BeFinal, new BeReadonly, new ExtendNothing, new UseTraits([$this->trait])],
+                because: $because,
+                name: 'dataModels',
+                mayMatchNothing: true,
             ),
         ];
     }

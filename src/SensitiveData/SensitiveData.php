@@ -3,9 +3,9 @@
 namespace Zerotoprod\RatifyPlugins\SensitiveData;
 
 use BackedEnum;
-use Zerotoprod\Ratify\Expectations\MayNotUse;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Expectations\NotUse;
 use Zerotoprod\Ratify\Preset;
-use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\RatifyPlugins\ForbiddenType\ForbiddenType;
 use Zerotoprod\RatifyPlugins\Reveal\Reveal;
@@ -35,7 +35,7 @@ final readonly class SensitiveData implements Preset
         return [
             new Reveal(alsoAllowedIn: $this->alsoRevealedIn),
             new ForbiddenType('sensitiveString', types: ['string'], message: $this->message, names: $this->names, in: ['app'], except: ['values', ...$this->sent], allowed: $this->allowed),
-            new Rule('sensitiveData', new In(...$this->sent), [new MayNotUse($this->secrets)], 'A secret is never given to the browser.', optional: true),
+            new EveryClass(new In(...$this->sent), must: [new NotUse($this->secrets)], because: 'A secret is never given to the browser.', name: 'sensitiveData', mayMatchNothing: true),
         ];
     }
 }

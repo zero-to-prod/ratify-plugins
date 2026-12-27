@@ -13,11 +13,11 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use RuntimeException;
+use Zerotoprod\Ratify\DisabledRule;
+use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Exclusion;
-use Zerotoprod\Ratify\Off;
 use Zerotoprod\Ratify\OwnsRules;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Tool;
 use Zerotoprod\RatifyPlugins\Found;
 
@@ -79,8 +79,8 @@ final readonly class PhpStan implements OwnsRules, Tool
     {
         // Those that begin with `arch.` are PestArch's, and what a Rule of the definition is named is its own.
         return self::isIdentifier($rule) && preg_match('/^(?!arch\.)[a-z]\w*(?:\.\w+)+$/', $rule) === 1
-            && ! array_any($Ratify->read(Rule::class), fn (Rule $Rule): bool => $Rule->name === $rule)
-            || array_any($Ratify->read(PhpStanRule::class), fn (PhpStanRule $PhpStanRule): bool => in_array($rule, [$PhpStanRule->class, $PhpStanRule->key()], true));
+            && ! array_any($Ratify->all(EveryClass::class), fn (EveryClass $Rule): bool => $Rule->name === $rule)
+            || array_any($Ratify->all(PhpStanRule::class), fn (PhpStanRule $PhpStanRule): bool => in_array($rule, [$PhpStanRule->class, $PhpStanRule->key()], true));
     }
 
     /** @return list<BackedEnum> */
@@ -137,11 +137,11 @@ final readonly class PhpStan implements OwnsRules, Tool
         $exempt = [];
         $services = [];
 
-        foreach ($exemptions ? $Ratify->off($this) : [] as $Off) {
+        foreach ($exemptions ? $Ratify->disabledRulesFor($this) : [] as $Off) {
             $exempt[$Off->rule][] = "$Ratify->root/$Off->path";
         }
 
-        foreach ($Ratify->read(PhpStanRule::class) as $index => $PhpStanRule) {
+        foreach ($Ratify->all(PhpStanRule::class) as $index => $PhpStanRule) {
             $services["check$index"] = self::service($PhpStanRule->class, $PhpStanRule->options);
             $placed = self::service(PlacedRule::class, [
                 'in' => $PhpStanRule->in,
@@ -166,7 +166,7 @@ final readonly class PhpStan implements OwnsRules, Tool
             self::service(Signature::class, []),
             ...array_map(
                 fn (PhpStanService $PhpStanService): array => self::service($PhpStanService->class, $PhpStanService->arguments),
-                $Ratify->read(PhpStanService::class),
+                $Ratify->all(PhpStanService::class),
             ),
         ];
     }
@@ -201,7 +201,7 @@ final readonly class PhpStan implements OwnsRules, Tool
             $layers[$role] = array_map(fn (BackedEnum $BackedEnum): string => (string) $BackedEnum->value, $cases);
         }
 
-        $asked = array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $Ratify->read(PhpStanRule::class))));
+        $asked = array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $Ratify->all(PhpStanRule::class))));
         $wrong = array_filter($this->absentLayers, fn (string $layer): bool => isset($layers[$layer]) || ! in_array($layer, $asked, true));
         $wrong === [] || throw new InvalidArgumentException('absentLayers has what is there, or what no rule asks for: '.implode(', ', $wrong).'.');
         $missing = array_diff($asked, array_keys($layers), $this->absentLayers);
@@ -216,7 +216,7 @@ final readonly class PhpStan implements OwnsRules, Tool
     {
         $roots = array_keys($Ratify->Source->roots);
 
-        foreach ($Ratify->read(PhpStanRule::class) as $PhpStanRule) {
+        foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
             foreach ($PhpStanRule->mustExist as $place) {
                 // layers() refuses a case without a folder.
                 if ($place instanceof BackedEnum || Places::isLayer($place)) {
@@ -235,11 +235,11 @@ final readonly class PhpStan implements OwnsRules, Tool
     /** @return list<array<string, string|bool>> */
     private function ignoreErrors(Ratify $Ratify): array
     {
-        return array_values(array_map(fn (Off $Off): array => [
+        return array_values(array_map(fn (DisabledRule $Off): array => [
             'identifier' => $Off->rule,
             'path' => "$Ratify->root/$Off->path".(str_ends_with($Off->path, '.php') ? '' : '/*'),
-            ...$Off->optional ? ['reportUnmatched' => false] : [],
-        ], array_filter($Ratify->off($this), fn (Off $Off): bool => self::isIdentifier($Off->rule))));
+            ...$Off->mayChangeNothing ? ['reportUnmatched' => false] : [],
+        ], array_filter($Ratify->disabledRulesFor($this), fn (DisabledRule $Off): bool => self::isIdentifier($Off->rule))));
     }
 
     /**
@@ -254,7 +254,7 @@ final readonly class PhpStan implements OwnsRules, Tool
     {
         [$rules, $roles, $roleClasses] = [[], [], []];
 
-        foreach ($Ratify->read(PhpStanRule::class) as $PhpStanRule) {
+        foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
             $rules[$PhpStanRule->class] = $PhpStanRule->entry === null
                 ? $PhpStanRule->settings()
                 : [...$rules[$PhpStanRule->class] ?? [], $PhpStanRule->entry => $PhpStanRule->settings()];
@@ -268,11 +268,11 @@ final readonly class PhpStan implements OwnsRules, Tool
             $classes[$name] = $class;
         }
 
-        foreach ($Ratify->read(LayerRole::class) as $LayerRole) {
+        foreach ($Ratify->all(LayerRole::class) as $LayerRole) {
             $roles[$LayerRole->name] = $LayerRole->layers;
         }
 
-        foreach ($Ratify->read(ClassRole::class) as $ClassRole) {
+        foreach ($Ratify->all(ClassRole::class) as $ClassRole) {
             $roleClasses[$ClassRole->name] = $ClassRole->classes;
         }
 

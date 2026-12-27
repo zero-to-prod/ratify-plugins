@@ -8,10 +8,10 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Request as RequestFacade;
 use Illuminate\Support\Facades\Validator;
-use Zerotoprod\Ratify\Expectations\ParametersInjected;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Preset;
-use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\OfKind;
@@ -67,12 +67,12 @@ final readonly class RequestsAreInjected implements Preset
                 message: "Take a request DataModel with $attribute.",
                 except: [$this->attribute],
             ),
-            new Rule(
-                'requestsAreInjected.parameters',
+            new EveryClass(
                 new AllOf(new In($controllers), new OfKind(Kind::Class_)),
-                [new ParametersInjected([$requests => $this->attribute])],
-                $message,
-                optional: true,
+                must: [new HaveParameterAttributes([$requests => $this->attribute])],
+                because: $message,
+                name: 'requestsAreInjected.parameters',
+                mayMatchNothing: true,
             ),
             new ForbiddenCode('formRequests', message: $message, classes: [FormRequest::class], in: [$this->layer]),
         ];

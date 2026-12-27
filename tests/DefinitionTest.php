@@ -4,7 +4,7 @@ use Tests\Project;
 use Tests\Project\Layer;
 use Zerotoprod\Ratify\Contribution;
 use Zerotoprod\Ratify\Difference;
-use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
@@ -24,7 +24,7 @@ it('shows the settings of every tool, by its name', function (string $file) {
     expect(shown(Ratify::load(Project::root()."/$file"))['tools'])->toHaveKey('phpstan');
 })->with(['this package' => 'ratify.php', 'the project of the fixtures' => 'tests/Project/ratify.php']);
 
-/** @param  array<Contribution|Preset|Exemption>  $define */
+/** @param  array<Contribution|Preset|Exempt>  $define */
 function definitionWith(array $define): Ratify
 {
     return new Ratify(Project::root().'/tests/Project', array_values($define), ['Acme\Fixture' => 'app']);
@@ -48,8 +48,8 @@ it('is weaker when more is left out', function (array $before, array $after) {
 
 it('turns off an identifier of PHPStan where it is exempt', function () {
     $Ratify = definitionWith([
-        new Exemption('property.uninitializedReadonly', [Layer::models, 'app/Helpers/Money.php'], 'A test.'),
-        new Exemption('return.type', 'app/Rules', 'A test.', optional: true),
+        new Exempt([Layer::models, 'app/Helpers/Money.php'], from: 'property.uninitializedReadonly', because: 'A test.'),
+        new Exempt('app/Rules', from: 'return.type', because: 'A test.', mayChangeNothing: true),
         new PhpStan(9, ['app'], layers: Layer::class),
     ]);
     $root = $Ratify->root;

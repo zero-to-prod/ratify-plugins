@@ -42,7 +42,7 @@ final readonly class Pint implements Tool, WritesFiles
     {
         $rules = [];
 
-        foreach ($Ratify->read(PintRule::class) as $PintRule) {
+        foreach ($Ratify->all(PintRule::class) as $PintRule) {
             $rules[$PintRule->name] = $PintRule->value;
         }
 

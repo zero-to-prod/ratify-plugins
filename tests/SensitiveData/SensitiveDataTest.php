@@ -1,7 +1,7 @@
 <?php
 
-use Zerotoprod\Ratify\Expectations\MayNotUse;
-use Zerotoprod\Ratify\Rule;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Expectations\NotUse;
 use Zerotoprod\RatifyPlugins\ForbiddenType\ForbiddenTypeRule;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
@@ -17,11 +17,11 @@ it('lets only what is sent have a string, and keeps secrets out of it', function
         sent: ['Acme\Planted\Pages'],
         alsoRevealedIn: [ArrayObject::class => ['Acme\Planted\Mail']],
     )]);
-    $PhpStanRules = $Ratify->read(PhpStanRule::class);
+    $PhpStanRules = $Ratify->all(PhpStanRule::class);
     $settings = array_combine(array_column($PhpStanRules, 'class'), array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->settings(), $PhpStanRules));
 
     expect($settings[ForbiddenTypeRule::class])->toMatchArray(['names' => '/token$/', 'in' => ['app'], 'except' => ['values', 'Acme\Planted\Pages']])
         ->and($settings[RevealRule::class])->toMatchArray(['allowedIn' => [ArrayObject::class => ['Acme\Planted\Mail']]])
-        ->and(array_column($Ratify->read(Rule::class), 'name'))->toBe(['sensitiveData'])
-        ->and($Ratify->read(Rule::class)[0]->expect)->toEqual([new MayNotUse([ArrayObject::class])]);
+        ->and(array_column($Ratify->all(EveryClass::class), 'name'))->toBe(['sensitiveData'])
+        ->and($Ratify->all(EveryClass::class)[0]->must)->toEqual([new NotUse([ArrayObject::class])]);
 });

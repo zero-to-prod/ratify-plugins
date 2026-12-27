@@ -2,11 +2,11 @@
 
 use Pest\Rector\Set\PestSetList;
 use Tests\Layer;
-use Zerotoprod\Ratify\Covers;
-use Zerotoprod\Ratify\Expectations\IsFinal;
+use Zerotoprod\Ratify\CodeLivesIn;
+use Zerotoprod\Ratify\EveryClass;
+use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\Ratify\Rule;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\OfKind;
@@ -22,8 +22,8 @@ use Zerotoprod\RatifyPlugins\Rector\RectorSet;
 return new Ratify(
     root: __DIR__,
     define: [
-        new Covers(['Zerotoprod\RatifyPlugins', 'Zerotoprod\RatifyPlugins\<Plugin>'], below: false),
-        new Rule('finalClasses', new AllOf(new In(Layer::app), new OfKind(Kind::Class_)), new IsFinal, 'A plugin is configured, and not extended.'),
+        new CodeLivesIn(['Zerotoprod\RatifyPlugins', 'Zerotoprod\RatifyPlugins\<Plugin>'], includingSubfolders: false),
+        new EveryClass(new AllOf(new In(Layer::app), new OfKind(Kind::Class_)), must: new BeFinal, because: 'A plugin is configured, and not extended.', name: 'finalClasses'),
         new PestArch,
         new PhpStan(level: 9, paths: ['src', 'tests', 'ratify.php'], layers: Layer::class),
         new Rector(paths: ['src', 'tests']),
@@ -32,8 +32,8 @@ return new Ratify(
         new NoDebuggingCalls,
         new RectorSet(PestSetList::CODING_STYLE),
     ],
-    source: ['Zerotoprod\RatifyPlugins' => 'src'],
-    planted: [
+    namespaces: ['Zerotoprod\RatifyPlugins' => 'src'],
+    skipping: [
         'tests/*/Fixtures',
         'tests/*/Foreign',
         'tests/*/Source',

@@ -25,7 +25,7 @@ function written(string $shapes, array $declarations): array
 
     file_put_contents("$root/rector.php", sprintf(
         "<?php\nuse Zerotoprod\\Ratify as R;\nuse Zerotoprod\\Ratify\\Expectations as E;\nspl_autoload_register(function (\$class) { if (str_starts_with(\$class, 'Acme\\\\Written\\\\')) { require %s.'/src/'.str_replace('\\\\', '/', substr(\$class, 13)).'.php'; } });\n"
-            ."\$checker = new R\\ExternalTool('checker', supports: [E\\IsFinal::class, E\\IsReadonly::class, E\\UsesTraits::class, E\\HasAttributes::class], paths: ['src']);\n"
+            ."\$checker = new R\\ExternalTool('checker', checks: [E\\BeFinal::class, E\\BeReadonly::class, E\\UseTraits::class, E\\HaveAttributes::class], in: ['src']);\n"
             ."\$Ratify = new R\\Ratify(%1\$s, [\$checker, new %s(['src']), %s], ['Acme\\\\Written' => 'src']);\n"
             .'return $Ratify->tool(%2$s::class)->configure($Ratify)->withoutParallel()->withCache(%1$s.\'/cache\');',
         var_export($root, true),
@@ -53,17 +53,21 @@ it('writes each expectation that it can, and leaves what is excepted or not to b
     $support = 'Acme\\Written\\Support';
 
     $written = written(<<<PHP
-        new R\\Shape('Acme\\Written\\Finals', new E\\IsFinal),
-        new R\\Shape('Acme\\Written\\Readonlys', new E\\IsReadonly),
-        new R\\Shape('Acme\\Written\\Traited', new E\\UsesTraits('$support\\Helps')),
-        new R\\Shape('Acme\\Written\\Marked', new E\\HasAttributes('$support\\Mark')),
-        new R\\Shape('Acme\\Written\\Injected', new E\\ParametersInjected(['$support' => '$support\\Mark'])),
-        new R\\Shape('Acme\\Written\\Ordered', new E\\ParametersOrdered('$support\\First', '$support\\Second')),
-        new R\\Shape('Acme\\Written\\Excepted', [new E\\IsFinal, new E\\IsReadonly], except: [
+        new R\\ClassesIn('Acme\\Written\\Finals', must: new E\\BeFinal),
+        new R\\ClassesIn('Acme\\Written\\Readonlys', must: new E\\BeReadonly),
+        new R\\ClassesIn('Acme\\Written\\Traited', must: new E\\UseTraits('$support\\Helps')),
+        new R\\ClassesIn('Acme\\Written\\Marked', must: new E\\HaveAttributes('$support\\Mark')),
+        new R\\ClassesIn('Acme\\Written\\Injected', must: new E\\HaveParameterAttributes(['$support' => '$support\\Mark'])),
+        new R\\ClassesIn('Acme\\Written\\Ordered', must: new E\\OrderParametersBy('$support\\First', '$support\\Second')),
+        new R\\ClassesIn(
+            'Acme\\Written\\Excepted',
+            must: [new E\\BeFinal, new E\\BeReadonly],
+            except: [
             new R\\Except('Acme\\Written\\Excepted\\Whole', 'So.'),
-            new R\\Except('Acme\\Written\\Excepted\\Open', 'So.', of: E\\IsFinal::class),
-        ]),
-        new R\\Shape('Acme\\Written\\Finals\\Generated', new E\\IsFinal, fix: false),
+            new R\\Except('Acme\\Written\\Excepted\\Open', 'So.', from: E\\BeFinal::class),
+        ],
+        ),
+        new R\\ClassesIn('Acme\\Written\\Finals\\Generated', must: new E\\BeFinal, mayAutoFix: false),
         PHP, [
         'Support/Helps' => 'trait Helps {}',
         'Support/Mark' => "#[\Attribute]\nfinal class Mark {}",

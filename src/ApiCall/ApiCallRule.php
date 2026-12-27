@@ -18,7 +18,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\Signature;
 
 /**
- * A class in the `calls` layer sends one request. What else it may name is for the `mayUse` of its folder to say.
+ * A class in the `calls` layer sends one request. What else it may name is for the `UseOnly` of its folder to say.
  *
  * It takes the client of its system in its constructor, which does nothing else, and calls it once, outside any loop or closure. It takes values and DataModels, and returns a DataModel, a list of them, a scalar or one of `results`.
  *

@@ -7,7 +7,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 it('forbids reading a header, and has the model built from all of them', function () {
-    $PhpStanRules = broughtBy([new PhpStan(9, ['src']), new HeadersAreModels(headers: 'Acme\Planted\Headers')])->read(PhpStanRule::class);
+    $PhpStanRules = broughtBy([new PhpStan(9, ['src']), new HeadersAreModels(headers: 'Acme\Planted\Headers')])->all(PhpStanRule::class);
     $settings = array_combine(array_map(fn (PhpStanRule $PhpStanRule): string => $PhpStanRule->key(), $PhpStanRules), array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->settings(), $PhpStanRules));
 
     expect(array_keys($settings))->toBe([ForbiddenCallRule::class.':headerInput', ForbiddenCallRule::class.':namedHeaderInput', ModelConstructionRule::class.':headerModel'])

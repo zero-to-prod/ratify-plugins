@@ -8,9 +8,9 @@ use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData;
 use SimpleXMLElement;
 use Symfony\Component\Process\Process;
 use Tests\Project;
+use Zerotoprod\Ratify\CodeLivesIn;
 use Zerotoprod\Ratify\Contribution;
-use Zerotoprod\Ratify\Covers;
-use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Preset;
 
 /**
@@ -21,7 +21,7 @@ final readonly class PlantedProject
 {
     /**
      * @param  array<string, string>  $files  what is planted, by path. `src/` is the namespace `Acme\Planted`
-     * @param  list<Contribution|Preset|Exemption|Covers>  $define  the tools, what brings the arch tests, and what is asked
+     * @param  list<Contribution|Preset|Exempt|CodeLivesIn>  $define  the tools, what brings the arch tests, and what is asked
      * @return array<string, bool> whether each test passes, by its key or name
      *
      * @throws RuntimeException when Pest did not run them

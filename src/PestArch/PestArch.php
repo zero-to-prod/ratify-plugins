@@ -4,14 +4,14 @@ namespace Zerotoprod\RatifyPlugins\PestArch;
 
 use InvalidArgumentException;
 use Pest\Arch\Support\UserDefinedFunctions;
-use Zerotoprod\Ratify\Adapter;
+use Zerotoprod\Ratify\Checker;
+use Zerotoprod\Ratify\DisabledRule;
 use Zerotoprod\Ratify\Expectation;
-use Zerotoprod\Ratify\Off;
 use Zerotoprod\Ratify\OwnsRules;
 use Zerotoprod\Ratify\Ratify;
 
 /** Pest's arch tests. register() registers those of what is asked of classes, and each ArchTest. A project registers the preset that has a name here itself. */
-final readonly class PestArch implements Adapter, OwnsRules
+final readonly class PestArch implements Checker, OwnsRules
 {
     public const string phpPreset = 'arch.preset.php';
 
@@ -31,12 +31,12 @@ final readonly class PestArch implements Adapter, OwnsRules
         return [ArchTest::class];
     }
 
-    public function supports(Expectation $Expectation, Ratify $Ratify): bool
+    public function canCheck(Expectation $Expectation, Ratify $Ratify): bool
     {
         return Expectations::translates($Expectation);
     }
 
-    public function reaches(string $path): bool
+    public function looksAt(string $path): bool
     {
         return true;
     }
@@ -74,7 +74,7 @@ final readonly class PestArch implements Adapter, OwnsRules
     {
         $tests = [];
 
-        foreach ($Ratify->read(ArchTest::class) as $ArchTest) {
+        foreach ($Ratify->all(ArchTest::class) as $ArchTest) {
             $key = $ArchTest->key();
             $key !== self::phpPreset && ! isset($tests[$key]) || throw new InvalidArgumentException("Two arch tests are named $key. Rename one.");
             $tests[$key] = $ArchTest;
@@ -87,8 +87,8 @@ final readonly class PestArch implements Adapter, OwnsRules
     public function offPaths(Ratify $Ratify, string $rule): array
     {
         return array_values(array_map(
-            fn (Off $Off): string => "$Ratify->root/$Off->path",
-            array_filter($Ratify->off($this), fn (Off $Off): bool => $Off->rule === $rule),
+            fn (DisabledRule $Off): string => "$Ratify->root/$Off->path",
+            array_filter($Ratify->disabledRulesFor($this), fn (DisabledRule $Off): bool => $Off->rule === $rule),
         ));
     }
 
@@ -101,7 +101,7 @@ final readonly class PestArch implements Adapter, OwnsRules
     {
         $ignored = [];
 
-        foreach ($Ratify->off($this) as $Off) {
+        foreach ($Ratify->disabledRulesFor($this) as $Off) {
             if ($Off->rule !== $rule) {
                 continue;
             }

@@ -2,7 +2,7 @@
 
 use Tests\PestArch\PlantedProject;
 use Tests\Project;
-use Zerotoprod\Ratify\Exemption;
+use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\InvalidDefinition;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
@@ -47,8 +47,8 @@ it('fails for what is planted, and for nothing else', function () {
 it('gives each its exemption', function () {
     $results = PlantedProject::results(brokenProject(), [
         new PestArch, ...plantedArchTests(),
-        new Exemption('functions', 'Acme\Planted\Broken', 'A class.'),
-        new Exemption('text', 'views/broken.blade.php', 'A file.'),
+        new Exempt('Acme\Planted\Broken', from: 'functions', because: 'A class.'),
+        new Exempt('views/broken.blade.php', from: 'text', because: 'A file.'),
     ]);
 
     expect(archResults($results))->toHaveCount(4)->each->toBeTrue();
@@ -64,7 +64,7 @@ it('refuses a pattern that is not one', function () {
     expect(fn () => new ForbiddenText('text', 'views', '/(/', 'Do not.'))->toThrow(InvalidArgumentException::class, 'text has /(/ as its pattern, which is not a regular expression.');
 });
 
-/** @param  list<Exemption>  $exemptions */
+/** @param  list<Exempt>  $exemptions */
 function archTestDefinition(array $exemptions = [], string $text = 'text'): Ratify
 {
     return new Ratify(Project::root().'/tests/Project', [
@@ -73,11 +73,11 @@ function archTestDefinition(array $exemptions = [], string $text = 'text'): Rati
 }
 
 it('knows an arch test by its name, and refuses a misspelled one', function () {
-    $Ratify = archTestDefinition([new Exemption(['functions', 'text', PestArch::phpPreset], 'app', 'A test.')]);
+    $Ratify = archTestDefinition([new Exempt('app', from: ['functions', 'text', PestArch::phpPreset], because: 'A test.')]);
 
-    expect($Ratify->off($Ratify->tool(PestArch::class)))->toHaveCount(3)
-        ->and(fn () => archTestDefinition([new Exemption('function', 'app', 'A test.')]))
-        ->toThrow(InvalidDefinition::class, 'exemptions names function, which is not a Rule, and is a rule of none of the tools: pest.');
+    expect($Ratify->disabledRulesFor($Ratify->tool(PestArch::class)))->toHaveCount(3)
+        ->and(fn () => archTestDefinition([new Exempt('app', from: 'function', because: 'A test.')]))
+        ->toThrow(InvalidDefinition::class, 'An Exempt is from function, which is not an EveryClass, and is a rule of none of the tools: pest.');
 });
 
 it('refuses two of different kinds with one name', function () {

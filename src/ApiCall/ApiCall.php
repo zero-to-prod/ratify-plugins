@@ -12,7 +12,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 /**
  * A call is a class that sends one request to an outside system. Other rules know calls and clients by what is given here.
  *
- * What else a call may name, such as no other call and nothing from the container, is for the `mayUse` and `usedOnlyBy` of its folder to say.
+ * What else a call may name, such as no other call and nothing from the container, is for the `UseOnly` and `BeUsedOnlyBy` of its folder to say.
  */
 final readonly class ApiCall implements Preset
 {

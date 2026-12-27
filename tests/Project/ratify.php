@@ -77,5 +77,5 @@ return new Ratify(
         new SourceKey(attribute: Source::class),
         new Storage(stores: ['session' => ['keyEnum' => SessionKey::class, 'keysChecked' => 'everywhere', 'valuesFrom' => [Layer::sessionDataModels]], 'cache' => ['keyEnum' => CacheKey::class, 'keysChecked' => 'queries']]),
     ],
-    source: ['Acme\Fixture' => 'app'],
+    namespaces: ['Acme\Fixture' => 'app'],
 );

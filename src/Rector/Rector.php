@@ -7,14 +7,14 @@ use Rector\Config\RectorConfig;
 use Rector\Configuration\RectorConfigBuilder;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
 use Rector\Contract\Rector\RectorInterface;
-use Zerotoprod\Ratify\Adapter;
-use Zerotoprod\Ratify\Bound;
+use Zerotoprod\Ratify\Checker;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Expectations as Expected;
 use Zerotoprod\Ratify\Fixer;
 use Zerotoprod\Ratify\OwnsRules;
 use Zerotoprod\Ratify\Paths;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Requirement;
 use Zerotoprod\Ratify\Subject;
 use Zerotoprod\RatifyPlugins\Found;
 
@@ -23,7 +23,7 @@ use Zerotoprod\RatifyPlugins\Found;
  *
  * @phpstan-import-type Written from FolderShapeRector
  */
-final readonly class Rector implements Adapter, Fixer, OwnsRules
+final readonly class Rector implements Checker, Fixer, OwnsRules
 {
     /** @param  list<string>  $paths  from the root */
     public function __construct(private array $paths) {}
@@ -47,21 +47,21 @@ final readonly class Rector implements Adapter, Fixer, OwnsRules
      * What it says that it checks is what no other tool does: a dry run of it fails for what it would write. configure()
      * refuses one that is not to be fixed, as nothing would then check it.
      */
-    public function supports(Expectation $Expectation, Ratify $Ratify): bool
+    public function canCheck(Expectation $Expectation, Ratify $Ratify): bool
     {
-        return $Expectation instanceof Expected\ParametersInjected || $Expectation instanceof Expected\ParametersOrdered;
+        return $Expectation instanceof Expected\HaveParameterAttributes || $Expectation instanceof Expected\OrderParametersBy;
     }
 
-    public function fixes(Expectation $Expectation, Ratify $Ratify): bool
+    public function canFix(Expectation $Expectation, Ratify $Ratify): bool
     {
-        return $Expectation instanceof Expected\IsFinal || $Expectation instanceof Expected\IsReadonly
-            || $Expectation instanceof Expected\UsesTraits || $Expectation instanceof Expected\HasAttributes
-            || $this->supports($Expectation, $Ratify);
+        return $Expectation instanceof Expected\BeFinal || $Expectation instanceof Expected\BeReadonly
+            || $Expectation instanceof Expected\UseTraits || $Expectation instanceof Expected\HaveAttributes
+            || $this->canCheck($Expectation, $Ratify);
     }
 
-    public function reaches(string $path): bool
+    public function looksAt(string $path): bool
     {
-        return new Paths($this->paths)->reach($path);
+        return new Paths($this->paths)->contains($path);
     }
 
     public function owns(string $rule, Ratify $Ratify): bool
@@ -72,7 +72,7 @@ final readonly class Rector implements Adapter, Fixer, OwnsRules
     /** @throws InvalidArgumentException when a rule that takes no configuration has one, or what only Rector checks is not to be fixed */
     public function configure(Ratify $Ratify): RectorConfigBuilder
     {
-        $unfixed = array_find($Ratify->checks($this)->bounds, fn (Bound $Bound): bool => ! $Bound->fix);
+        $unfixed = array_find($Ratify->allChecksFor($this)->requirements, fn (Requirement $Bound): bool => ! $Bound->mayAutoFix);
         $unfixed === null || throw new InvalidArgumentException("Nothing checks $unfixed->rule, as only Rector does, by fixing it, and it is not to be fixed.");
         $rules = self::rules($Ratify);
         $RectorConfigBuilder = RectorConfig::configure()
@@ -112,27 +112,27 @@ final readonly class Rector implements Adapter, Fixer, OwnsRules
                 continue;
             }
 
-            if ($Expectation instanceof Expected\IsFinal) {
+            if ($Expectation instanceof Expected\BeFinal) {
                 $classes[$class]['final'] = true;
             }
 
-            if ($Expectation instanceof Expected\IsReadonly) {
+            if ($Expectation instanceof Expected\BeReadonly) {
                 $classes[$class]['readonly'] = true;
             }
 
-            if ($Expectation instanceof Expected\UsesTraits) {
+            if ($Expectation instanceof Expected\UseTraits) {
                 $classes[$class]['traits'] = self::joined($classes[$class]['traits'] ?? [], $Expectation->values);
             }
 
-            if ($Expectation instanceof Expected\HasAttributes) {
+            if ($Expectation instanceof Expected\HaveAttributes) {
                 $classes[$class]['attributes'] = self::joined($classes[$class]['attributes'] ?? [], $Expectation->values);
             }
 
-            if ($Expectation instanceof Expected\ParametersInjected) {
+            if ($Expectation instanceof Expected\HaveParameterAttributes) {
                 $classes[$class]['parameters']['inject'] = [...$classes[$class]['parameters']['inject'] ?? [], ...$Expectation->values];
             }
 
-            if ($Expectation instanceof Expected\ParametersOrdered) {
+            if ($Expectation instanceof Expected\OrderParametersBy) {
                 $classes[$class]['parameters']['order'] = self::joined($classes[$class]['parameters']['order'] ?? [], $Expectation->values);
             }
         }
@@ -160,7 +160,7 @@ final readonly class Rector implements Adapter, Fixer, OwnsRules
     {
         $exempt = [];
 
-        foreach ($Ratify->off($this) as $Off) {
+        foreach ($Ratify->disabledRulesFor($this) as $Off) {
             $exempt[$Off->rule][] = "$Ratify->root/$Off->path";
         }
 
@@ -172,7 +172,7 @@ final readonly class Rector implements Adapter, Fixer, OwnsRules
     {
         $rules = [];
 
-        foreach ($Ratify->read(RectorRule::class) as $RectorRule) {
+        foreach ($Ratify->all(RectorRule::class) as $RectorRule) {
             $rules[$RectorRule->class] = $RectorRule->configuration;
         }
 
@@ -182,6 +182,6 @@ final readonly class Rector implements Adapter, Fixer, OwnsRules
     /** @return list<string> */
     private static function sets(Ratify $Ratify): array
     {
-        return array_map(fn (RectorSet $RectorSet): string => $RectorSet->file, $Ratify->read(RectorSet::class));
+        return array_map(fn (RectorSet $RectorSet): string => $RectorSet->file, $Ratify->all(RectorSet::class));
     }
 }

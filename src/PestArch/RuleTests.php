@@ -3,10 +3,10 @@
 namespace Zerotoprod\RatifyPlugins\PestArch;
 
 use Pest\Arch\Factories\ObjectDescriptionFactory;
-use Zerotoprod\Ratify\Bound;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Problem;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Requirement;
 use Zerotoprod\Ratify\Subject;
 
 /**
@@ -66,7 +66,7 @@ final readonly class RuleTests
     {
         $tests = [];
 
-        foreach ($Ratify->checks($Ratify->tool(PestArch::class))->bounds as $Bound) {
+        foreach ($Ratify->allChecksFor($Ratify->tool(PestArch::class))->requirements as $Bound) {
             $expectation = json_encode($Bound->Expectation, JSON_THROW_ON_ERROR);
             $tests[$Bound->rule][$expectation] ??= [$Bound->Expectation, [], []];
             $class = self::classOf($Bound);
@@ -81,7 +81,7 @@ final readonly class RuleTests
         return $tests;
     }
 
-    private static function classOf(Bound $Bound): ?string
+    private static function classOf(Requirement $Bound): ?string
     {
         return $Bound->Subject->class;
     }

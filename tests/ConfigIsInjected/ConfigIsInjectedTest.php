@@ -35,7 +35,7 @@ it('gives each part what to do instead', function () {
         new PestArch, new PhpStan(9, ['src']), new ConfigIsInjected(except: ['Acme\Planted\Boot'], views: 'views', instead: 'Take a model.'),
     ]);
 
-    expect($Ratify->read(PhpStanRule::class)[0])->toMatchObject(['entry' => 'config', 'except' => ['Acme\Planted\Boot']])
-        ->and($Ratify->read(PhpStanRule::class)[0]->options)->toMatchArray(['message' => 'Configuration is read here. Take a model.'])
-        ->and(array_column($Ratify->read(ForbiddenText::class), 'message'))->toBe(['Take a model.']);
+    expect($Ratify->all(PhpStanRule::class)[0])->toMatchObject(['entry' => 'config', 'except' => ['Acme\Planted\Boot']])
+        ->and($Ratify->all(PhpStanRule::class)[0]->options)->toMatchArray(['message' => 'Configuration is read here. Take a model.'])
+        ->and(array_column($Ratify->all(ForbiddenText::class), 'message'))->toBe(['Take a model.']);
 });

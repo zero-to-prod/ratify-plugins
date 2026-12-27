@@ -34,7 +34,7 @@ function barePlugins(): array
 function bareDefinition(array $plugins): Ratify
 {
     $define = fn (PhpStan $PhpStan): Ratify => new Ratify(__DIR__.'/Foreign', [$PhpStan, ...$plugins], ['Acme\Shop' => 'src']);
-    $asked = array_values(array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $define(new PhpStan(0, []))->read(PhpStanRule::class)))));
+    $asked = array_values(array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $define(new PhpStan(0, []))->all(PhpStanRule::class)))));
 
     return $define(new PhpStan(level: 0, paths: ['src'], absentLayers: $asked));
 }

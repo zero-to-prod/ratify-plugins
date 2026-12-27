@@ -21,5 +21,5 @@ return new Ratify(
         new ClassRole('dataModel', [Record::class]),
         ...array_merge([], ...array_map(fn (mixed $given): array => is_array($given) ? $given : [$given], $plugins)),
     ],
-    source: ['Acme\Shop' => 'src'],
+    namespaces: ['Acme\Shop' => 'src'],
 );
