@@ -69,6 +69,13 @@ final readonly class Expectations
                     $e->classes()->not->toHaveAttribute($class);
                 }
             },
+            Expected\HavePrefix::class => fn (Expected\HavePrefix $Expectation, $e) => $e->classes()->toHavePrefix($Expectation->value),
+            // Not of Pest, which does not ask the names of folders.
+            Expected\HaveFolderPrefix::class => function (Expected\HaveFolderPrefix $Expectation, $e, self $Expectations, array $classes) {
+                $offenders = array_filter($classes, fn (string $class): bool => ! $Expectation->matches($class));
+
+                expect($offenders)->toBeEmpty(self::listed("Be in folders that begin with $Expectation->value.", $offenders));
+            },
             Expected\HaveSuffix::class => fn (Expected\HaveSuffix $Expectation, $e) => $e->classes()->toHaveSuffix($Expectation->value),
             Expected\NotHaveSuffix::class => function (Expected\NotHaveSuffix $Expectation, $e) {
                 foreach ($Expectation->values as $suffix) {

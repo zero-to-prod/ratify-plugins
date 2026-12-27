@@ -12,9 +12,11 @@ use Zerotoprod\Ratify\Expectations\BeUsedOnlyBy;
 use Zerotoprod\Ratify\Expectations\Extend;
 use Zerotoprod\Ratify\Expectations\ExtendNothing;
 use Zerotoprod\Ratify\Expectations\HaveAttributes;
+use Zerotoprod\Ratify\Expectations\HaveFolderPrefix;
 use Zerotoprod\Ratify\Expectations\HaveMethods;
 use Zerotoprod\Ratify\Expectations\HaveNoConstructor;
 use Zerotoprod\Ratify\Expectations\HaveNoPublicMethodsBesides;
+use Zerotoprod\Ratify\Expectations\HavePrefix;
 use Zerotoprod\Ratify\Expectations\HaveReturnType;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
 use Zerotoprod\Ratify\Expectations\Implement;
@@ -51,6 +53,7 @@ function plantedExpectations(): array
         'Traited' => [new UseTraits("$support\\Helps"), $empty, $class("final class Subject { use \\$support\\Helps; }")],
         'Marked' => [new HaveAttributes("$support\\Mark"), $empty, $class("#[\\$support\\Mark]\nfinal class Subject {}")],
         'Unmarked' => [new NotHaveAttributes("$support\\Mark"), $class("#[\\$support\\Mark]\nfinal class Subject {}"), $empty],
+        'Prefixed' => [new HavePrefix('Thing'), $empty, $class('final class ThingSubject {}')],
         'Suffixed' => [new HaveSuffix('Thing'), $empty, $class('final class SubjectThing {}')],
         'Unsuffixed' => [new NotHaveSuffix('Old'), $class('final class SubjectOld {}'), $empty],
         'Invokables' => [new BeInvokable, $empty, $class('final class Subject { public function __invoke(): void {} }')],
@@ -132,6 +135,19 @@ it('passes and fails each expectation', function (bool $isBroken) {
 
     expect($results)->toBe($expected);
 })->with(['a project that keeps them' => false, 'a project that breaks them' => true]);
+
+it('asks the names of the folders below a namespace', function (string $folder, bool $isKept) {
+    $namespace = 'Acme\Planted\Nests\\'.str_replace('/', '\\', $folder);
+    $results = PlantedProject::results(
+        ["src/Nests/$folder/Subject.php" => "<?php\n\nnamespace $namespace;\n\nfinal class Subject {}\n"],
+        [new PestArch, new ClassesIn('Acme\Planted\Nests', must: new HaveFolderPrefix('Nest', below: 'Acme\Planted\Nests'))],
+    );
+
+    expect($results['Acme\Planted\Nests.haveFolderPrefix'])->toBe($isKept);
+})->with([
+    'folders that keep it' => ['NestOne/NestTwo', true],
+    'one that does not' => ['NestOne/Two', false],
+]);
 
 it('fails when an exception names what is not there', function () {
     $results = PlantedProject::results(
