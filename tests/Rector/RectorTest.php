@@ -30,7 +30,7 @@ use Zerotoprod\RatifyPlugins\ReplaceFuncCall\ReplaceFuncCallWithStaticCallRector
 /**
  * What these shapes have Rector write for classes that are in these namespaces.
  *
- * @param  array<ClassesIn|Exempt|ExternalTool>  $define
+ * @param  array<ClassesIn|EveryClass|Exempt|ExternalTool>  $define
  * @param  list<string>  $classes  from `Acme\Planted`
  * @return array<string, mixed> by class, from `Acme\Planted`
  */
@@ -108,8 +108,18 @@ it('gives each expectation that it writes to the class that is asked it', functi
 
     expect($written)->toBe([
         'Models\User' => ['attributes' => ['Mark'], 'traits' => ['One', 'Two']],
-        'Pages\Show' => ['parameters' => ['inject' => ['Acme\Planted\Models' => 'Give'], 'order' => ['Give', 'Take']]],
+        'Pages\Show' => ['parameters' => ['inject' => [['Acme\Planted\Models' => 'Give']], 'order' => ['Give', 'Take']]],
     ]);
+});
+
+it('keeps what each rule asks of a parameter, when two have one namespace', function () {
+    $written = askedToWrite([
+        checker(),
+        new ClassesIn('Acme\Planted\Pages', must: new HaveParameterAttributes(['Acme\Planted\Models' => 'Give'])),
+        new EveryClass(new In('Acme\Planted\Pages'), must: new HaveParameterAttributes(['Acme\Planted\Models' => 'Take']), because: 'A test.', name: 'taken'),
+    ], ['Pages\Show']);
+
+    expect($written)->toBe(['Pages\Show' => ['parameters' => ['inject' => [['Acme\Planted\Models' => 'Give'], ['Acme\Planted\Models' => 'Take']]]]]);
 });
 
 /** @param  list<Contribution|Preset|Exempt>  $contributions */

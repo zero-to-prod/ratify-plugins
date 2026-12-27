@@ -46,7 +46,7 @@ function pluginClass(string $name): string
 }
 
 /**
- * The classes of this package that the code of a plugin names and may not. It may name its own, those of a tool, the class of another plugin and Found.
+ * The classes of this package that the code of a plugin names and may not. It may name its own, those of a tool and the class of another plugin.
  *
  * @param  list<string>  $tools  the names of the folders that hold one
  * @return list<string>
@@ -60,7 +60,7 @@ function foreignTo(string $plugin, string $code, array $tools): array
 
     return array_values(array_filter(
         $names,
-        fn (string $name): bool => preg_match("/^Zerotoprod\\\\RatifyPlugins\\\\(?:Found$|(?:$folders)(?:\\\\|$)|(\w+)\\\\\\1$)/", $name) !== 1,
+        fn (string $name): bool => preg_match("/^Zerotoprod\\\\RatifyPlugins\\\\(?:(?:$folders)(?:\\\\|$)|(\w+)\\\\\\1$)/", $name) !== 1,
     ));
 }
 
@@ -74,7 +74,7 @@ it('has a plugin of its name in every folder', function (string $name) {
     expect(new ReflectionClass(pluginClass($name))->isFinal())->toBeTrue();
 })->with(fn (): array => array_keys(PluginFolders::all()));
 
-it('names nothing in a folder but the core, Found, its tool and the plugins that it brings', function (string $name) {
+it('names nothing in a folder but the core, its tool and the plugins that it brings', function (string $name) {
     $names = [];
 
     foreach (Finder::create()->files()->name('*.php')->in(PluginFolders::all()[$name]) as $File) {
@@ -89,7 +89,6 @@ it('knows what a folder may name', function (string $plugin, string $name, bool 
 })->with([
     'its own' => ['Reveal', 'Zerotoprod\RatifyPlugins\Reveal\RevealRule', false],
     'the core' => ['Reveal', 'Zerotoprod\Ratify\Preset', false],
-    'what is shared by all' => ['Reveal', 'Zerotoprod\RatifyPlugins\Found', false],
     'what a tool reads' => ['Reveal', 'Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule', false],
     'a plugin that it brings' => ['Strict', 'Zerotoprod\RatifyPlugins\Reveal\Reveal', false],
     'what is in the folder of another' => ['Strict', 'Zerotoprod\RatifyPlugins\Reveal\RevealRule', true],

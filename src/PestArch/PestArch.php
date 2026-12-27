@@ -107,12 +107,8 @@ final readonly class PestArch implements Checker, OwnsRules
             }
 
             // The arch tests look at nothing outside the folders of source.
-            foreach ($Ratify->Source->roots as $namespace => $root) {
-                if (str_starts_with("$Off->path/", "$root/")) {
-                    $name = rtrim($namespace.'\\'.str_replace('/', '\\', (string) preg_replace('/\.php$/', '', substr($Off->path, strlen($root) + 1))), '\\');
-                    $ignored[] = $name.(is_dir("$Ratify->root/$Off->path") ? '\\' : '');
-                }
-            }
+            $name = $Ratify->Source->classOf($Off->path);
+            $name === null || $ignored[] = $name.(is_dir("$Ratify->root/$Off->path") ? '\\' : '');
         }
 
         return $ignored;

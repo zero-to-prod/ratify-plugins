@@ -2,6 +2,7 @@
 
 namespace Tests\PhpStan;
 
+use Tests\PhpStan\Fixtures\OtherLayer;
 use Tests\PhpStan\Fixtures\PlantedNames;
 use Tests\PhpStan\Fixtures\PlantedRule;
 use Tests\Project;
@@ -27,7 +28,7 @@ class PlantedRuleTestCase extends BoundaryRuleTestCase
                 // Neon gives `@` and `%` a meaning of their own.
                 ...array_map(fn (string $name): PhpStanRule => new PhpStanRule(
                     PlantedRule::class,
-                    ['message' => '@100% <Name>::class', 'layers' => [Layer::rules, Layer::values], 'name' => $name],
+                    ['message' => '@100% <Name>::class', 'layers' => [Layer::rules, Layer::values, OtherLayer::rules], 'name' => $name],
                     entry: $name,
                     identifier: 'planted',
                     tip: 'Do not.',

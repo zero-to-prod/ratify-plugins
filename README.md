@@ -161,6 +161,8 @@ In your continuous integration pipeline, you should use the `--test` option. Whe
 vendor/bin/ratify --test
 ```
 
+Among the problems are the places of the `in` argument of a PHPStan rule: a folder, namespace, or class that is not there, and one where PHPStan does not look, such as `routes/` when it is not one of its `paths`. PHPStan by itself also refuses a namespace that is not there. A layer, a path that begins with `/`, and a pattern with `**` are not reported in this way.
+
 <a name="tools"></a>
 ## Tools
 
@@ -237,6 +239,8 @@ return $Ratify->tool(Rector::class)->configure($Ratify);
 ```
 
 The `configure` method returns Rector's own configuration builder, so you may continue to chain any of Rector's methods onto it.
+
+For `HaveParameterAttributes`, Rector gives a parameter the attributes of every rule and every key that fits its type, where a key is a namespace or a class.
 
 <a name="adding-rector-rules"></a>
 #### Adding Rector Rules
@@ -826,6 +830,8 @@ To register your rule, add a `PhpStanRule` to your `ratify.php` file. The `optio
 ```php
 new PhpStanRule(NoSleepRule::class, options: ['seconds' => 1], in: [Layer::actions]),
 ```
+
+A case of an enum is passed to your rule as its value, such as `App\Actions`. A namespace or class is matched as Ratify matches it, whatever its case, unless it contains `**`.
 
 <a name="rule-dependencies"></a>
 ### Rule Dependencies

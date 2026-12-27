@@ -11,8 +11,8 @@ it('runs a rule with its options and what it shares', function () {
     $errors = $this->gatherAnalyserErrors([__DIR__.'/Fixtures/calls.php']);
 
     expect(array_map(fn (Error $Error): string => "{$Error->getLine()} {$Error->getIdentifier()} {$Error->getMessage()} {$Error->getTip()}", $errors))->toBe([
-        '3 app.planted @100% <Name>::class rules, values Do not.',
-        '4 app.planted @100% <Name>::class rules, values Do not.',
+        '3 app.planted @100% <Name>::class Acme\Fixture\Rules, Acme\Fixture\Values, Acme\Data Do not.',
+        '4 app.planted @100% <Name>::class Acme\Fixture\Rules, Acme\Fixture\Values, Acme\Data Do not.',
     ]);
 });
 

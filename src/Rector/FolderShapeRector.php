@@ -20,6 +20,7 @@ use Rector\Exception\Configuration\InvalidConfigurationException;
 use Rector\PhpParser\AstResolver;
 use Rector\Rector\AbstractRector;
 use Rector\Reflection\ReflectionResolver;
+use Zerotoprod\Ratify\Expectations\HaveParameterAttributes;
 
 /**
  * Gives each class of CLASSES what is asked of it:
@@ -28,8 +29,8 @@ use Rector\Reflection\ReflectionResolver;
  * - `readonly`: makes the class readonly, unless that would break it
  * - `traits`: uses each trait
  * - `attributes`: puts each attribute on the class
- * - `parameters`: `inject` puts an attribute on each parameter whose type is in a namespace, and `order` sorts the
- *   parameters that have the attributes it lists
+ * - `parameters`: `inject` puts attributes on each parameter by the namespace or class of its type, and `order` sorts
+ *   the parameters that have the attributes it lists
  *
  * Which classes those are, and what is asked of each, is settled before, from the rules. Configure it once: Rector replaces
  * CLASSES when it is configured again.
@@ -39,7 +40,7 @@ use Rector\Reflection\ReflectionResolver;
  *
  * @phpstan-type Written array{
  *     final?: true, readonly?: true, traits?: list<class-string>, attributes?: list<class-string>,
- *     parameters?: array{inject?: array<string, class-string>, order?: list<class-string>},
+ *     parameters?: array{inject?: list<array<string, class-string>>, order?: list<class-string>},
  * }
  *
  * @internal
@@ -127,12 +128,6 @@ final class FolderShapeRector extends AbstractRector implements ConfigurableRect
         return $hasChanged ? $node : null;
     }
 
-    /** Whether the class is in the namespace, or below it. A class of that very name is not. */
-    private function covers(string $pattern, string $class): bool
-    {
-        return preg_match('#^'.str_replace('\*', '[^\\\\]*', preg_quote(trim($pattern, '\\'), '#')).'\\\\#i', $class) === 1;
-    }
-
     private function addTrait(Class_ $Class_, string $trait): bool
     {
         foreach ($Class_->getTraitUses() as $TraitUse) {
@@ -177,7 +172,7 @@ final class FolderShapeRector extends AbstractRector implements ConfigurableRect
         return false;
     }
 
-    /** @param  array{inject?: array<string, class-string>, order?: list<class-string>}  $parameters */
+    /** @param  array{inject?: list<array<string, class-string>>, order?: list<class-string>}  $parameters */
     private function shapeParameters(Class_ $Class_, array $parameters): bool
     {
         $hasChanged = false;
@@ -189,9 +184,7 @@ final class FolderShapeRector extends AbstractRector implements ConfigurableRect
             }
 
             foreach ($ClassMethod->params as $Param) {
-                $attribute = $Param->variadic ? null : $this->injected($Param, $parameters['inject'] ?? []);
-
-                if ($attribute !== null) {
+                foreach ($Param->variadic ? [] : $this->injected($Param, $parameters['inject'] ?? []) as $attribute) {
                     $hasChanged = $this->addAttribute($Param, $attribute) || $hasChanged;
                 }
             }
@@ -202,18 +195,24 @@ final class FolderShapeRector extends AbstractRector implements ConfigurableRect
         return $hasChanged;
     }
 
-    /** @param  array<string, class-string>  $inject */
-    private function injected(Param $Param, array $inject): ?string
+    /**
+     * @param  list<array<string, class-string>>  $inject
+     * @return list<string> the attributes that the parameter has to have, each once
+     */
+    private function injected(Param $Param, array $inject): array
     {
         $types = $Param->type instanceof Node ? new NodeFinder()->findInstanceOf([$Param->type], Name::class) : [];
+        $attributes = [];
 
-        foreach ($inject as $pattern => $attribute) {
-            if (array_any($types, fn (Name $Name): bool => $this->covers($pattern, $Name->toString()))) {
-                return $attribute;
+        foreach ($inject as $values) {
+            $Expectation = new HaveParameterAttributes($values);
+
+            foreach ($types as $Name) {
+                array_push($attributes, ...$Expectation->attributesFor($Name->toString()));
             }
         }
 
-        return null;
+        return array_values(array_unique($attributes));
     }
 
     /**

@@ -6,11 +6,12 @@ use BackedEnum;
 use InvalidArgumentException;
 use JsonSerializable;
 use PhpParser\Node;
-use Zerotoprod\Ratify\Contribution;
 use Zerotoprod\Ratify\Exclusion;
+use Zerotoprod\Ratify\Name;
+use Zerotoprod\Ratify\NamesPlaces;
 
 /** A check that is on, where it applies, and what its errors say. A folder is given by its case, and becomes the name of its layer. */
-final readonly class PhpStanRule implements Contribution, JsonSerializable
+final readonly class PhpStanRule implements JsonSerializable, NamesPlaces
 {
     /**
      * @param  class-string<FileCheck|NodeCheck<covariant Node>>  $class
@@ -42,6 +43,32 @@ final readonly class PhpStanRule implements Contribution, JsonSerializable
     public function key(): string
     {
         return $this->entry === null ? $this->class : "$this->class:$this->entry";
+    }
+
+    /** @return list<string> the namespaces, classes and paths of `in` and `mustExist`, for ratify to say which are not there */
+    public function places(): array
+    {
+        return self::named([...$this->in ?? [], ...$this->mustExist]);
+    }
+
+    /**
+     * Without layers, which PhpStan checks, `**`, which ratify does not know, and whole paths, which it does not look for.
+     *
+     * @param  list<BackedEnum|string>  $places
+     * @return list<string>
+     */
+    private static function named(array $places): array
+    {
+        $named = array_filter(
+            $places,
+            fn (BackedEnum|string $place): bool => ! is_string($place) || ! (Places::isLayer($place) || str_contains($place, '**') || str_starts_with($place, '/')),
+        );
+
+        // Ratify reads a `<Name>` in a namespace, and not in a path.
+        return array_map(
+            fn (string $place): string => str_contains($place, '/') ? (string) preg_replace('/<\w+>/', '*', $place) : $place,
+            Name::all($named),
+        );
     }
 
     /** @return list<string> the layers that it asks for by name, which the project has or says it has not */

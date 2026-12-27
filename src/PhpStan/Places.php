@@ -4,6 +4,7 @@ namespace Zerotoprod\RatifyPlugins\PhpStan;
 
 use InvalidArgumentException;
 use PHPStan\Reflection\ClassReflection;
+use Zerotoprod\Ratify\Ratify;
 
 /**
  * Tells what is where, by patterns. Each is one of three:
@@ -12,7 +13,8 @@ use PHPStan\Reflection\ClassReflection;
  * - `Acme\Actions`: a namespace and all below it, or one class.
  * - `routes/` or `src/One.php`: a folder and all below it, or one file, from the root. It has a `/` or ends with `.php`. One that begins with `/` is whole.
  *
- * In all of them `*` and `<Name>` are one segment, or part of one, and `**` is one or more.
+ * In all of them `*` and `<Name>` are one segment, or part of one, and `**` is one or more. A namespace or class without `**` is matched
+ * as ratify matches it, without case.
  */
 final readonly class Places
 {
@@ -36,10 +38,12 @@ final readonly class Places
     {
         $names = $names instanceof ClassReflection ? [$names->getName()] : (array) $names;
 
-        return array_any($patterns, fn (string $pattern): bool => array_any(
-            $this->expressionsOf($pattern),
-            fn (string $expression): bool => array_any($names, fn (string $name): bool => preg_match($expression, $name) === 1),
-        ));
+        return array_any($patterns, fn (string $pattern): bool => self::isName($pattern)
+            ? array_any($names, fn (string $name): bool => Ratify::nameMatches($pattern, $name))
+            : array_any(
+                $this->expressionsOf($pattern),
+                fn (string $expression): bool => array_any($names, fn (string $name): bool => preg_match($expression, $name) === 1),
+            ));
     }
 
     /** @return array<string, string> what the `<Name>`s of the layer's pattern stand for in the class */
@@ -129,6 +133,12 @@ final readonly class Places
     private static function isPath(string $pattern): bool
     {
         return str_contains($pattern, '/') || str_ends_with($pattern, '.php');
+    }
+
+    /** A namespace or class, which ratify matches. `**` is not one that it knows. */
+    private static function isName(string $pattern): bool
+    {
+        return ! self::isLayer($pattern) && ! self::isPath($pattern) && ! str_contains($pattern, '**');
     }
 
     private function whole(string $path): string

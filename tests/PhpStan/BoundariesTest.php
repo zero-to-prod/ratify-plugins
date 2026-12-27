@@ -39,6 +39,7 @@ it('matches namespaces and classes by pattern', function (string $pattern, strin
     expect(places()->isIn($class, $pattern))->toBe($isIn);
 })->with([
     'a class within' => ['Acme\Values', 'Acme\Values\Money', true],
+    'whatever its case' => ['acme\values', 'Acme\Values\Money', true],
     'the namespace itself' => ['Acme\Values', 'Acme\Values', true],
     'a name that only begins like it' => ['Acme\Values', 'Acme\ValuesOld\Money', false],
     'one segment' => ['Acme\<Connection>\Read', 'Acme\Pgsql\Read\Find', true],

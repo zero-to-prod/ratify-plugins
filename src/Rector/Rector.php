@@ -16,7 +16,6 @@ use Zerotoprod\Ratify\Paths;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Requirement;
 use Zerotoprod\Ratify\Subject;
-use Zerotoprod\RatifyPlugins\Found;
 
 /**
  * Rector, which writes what it can of the rules that are to be fixed. rector.php returns what configure() does.
@@ -129,7 +128,8 @@ final readonly class Rector implements Checker, Fixer, OwnsRules
             }
 
             if ($Expectation instanceof Expected\HaveParameterAttributes) {
-                $classes[$class]['parameters']['inject'] = [...$classes[$class]['parameters']['inject'] ?? [], ...$Expectation->values];
+                // One entry for each, as one map would lose an attribute when two rules have one namespace.
+                $classes[$class]['parameters']['inject'][] = $Expectation->values;
             }
 
             if ($Expectation instanceof Expected\OrderParametersBy) {
@@ -164,7 +164,7 @@ final readonly class Rector implements Checker, Fixer, OwnsRules
             $exempt[$Off->rule][] = "$Ratify->root/$Off->path";
         }
 
-        return [...array_map(fn (string $path): string => "$Ratify->root/$path", Found::planted($Ratify)), ...$exempt];
+        return [...array_map(fn (string $path): string => "$Ratify->root/$path", $Ratify->skippedPaths()), ...$exempt];
     }
 
     /** @return array<class-string<RectorInterface>, array<array-key, mixed>> the configuration of each */

@@ -16,17 +16,19 @@ use RuntimeException;
 use Zerotoprod\Ratify\DisabledRule;
 use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Exclusion;
+use Zerotoprod\Ratify\LooksAt;
+use Zerotoprod\Ratify\Name;
 use Zerotoprod\Ratify\OwnsRules;
+use Zerotoprod\Ratify\Paths;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\Ratify\Tool;
-use Zerotoprod\RatifyPlugins\Found;
+use Zerotoprod\Ratify\Subject;
 
 /**
  * PHPStan, with our rules. phpstan.php includes what file() writes.
  *
  * It has a service for each check, with the options as the arguments of its constructor, one for the rule that places it, and one for each class that the checks share.
  */
-final readonly class PhpStan implements OwnsRules, Tool
+final readonly class PhpStan implements LooksAt, OwnsRules
 {
     /** The classes that have a role in Laravel. Those that a project gives to the role are added. */
     private const array classes = [
@@ -53,6 +55,11 @@ final readonly class PhpStan implements OwnsRules, Tool
     public function key(): string
     {
         return 'phpstan';
+    }
+
+    public function looksAt(string $path): bool
+    {
+        return new Paths($this->paths, $this->excludePaths)->contains($path);
     }
 
     public function settings(Ratify $Ratify): array
@@ -117,7 +124,7 @@ final readonly class PhpStan implements OwnsRules, Tool
     {
         $absolute = fn (string $path): string => "$Ratify->root/$path";
         // A folder has what is in it left out, and a file is itself.
-        $planted = array_map(fn (string $path): string => str_ends_with($path, '.php') ? $path : "$path/*", Found::planted($Ratify));
+        $planted = array_map(fn (string $path): string => str_ends_with($path, '.php') ? $path : "$path/*", $Ratify->skippedPaths());
 
         /** @var array<string, mixed> */
         return self::escaped([
@@ -192,10 +199,13 @@ final readonly class PhpStan implements OwnsRules, Tool
         $layers = [];
 
         foreach ($this->cases() as $BackedEnum) {
-            Found::paths($Ratify, (string) $BackedEnum->value) !== []
+            $Ratify->pathsOf($BackedEnum) !== []
                 || throw new InvalidArgumentException("$this->layers::$BackedEnum->name names $BackedEnum->value, and there is no such folder.");
             $layers[$BackedEnum->name] = [(string) $BackedEnum->value];
         }
+
+        // After the cases, as one without a folder says which case it is.
+        self::refuseUnknown($Ratify);
 
         foreach (self::given($Ratify)['roles'] as $role => $cases) {
             $layers[$role] = array_map(fn (BackedEnum $BackedEnum): string => (string) $BackedEnum->value, $cases);
@@ -226,8 +236,30 @@ final readonly class PhpStan implements OwnsRules, Tool
                 // `**` is any number of folders, which is not looked for below what comes before it.
                 $namespace = (string) preg_replace('/\\\\[^\\\\]*\*\*.*$/', '', trim($place, '\\'));
 
-                array_any($roots, fn (string $root): bool => str_starts_with("$namespace\\", "$root\\")) && Found::paths($Ratify, $namespace) !== []
+                array_any($roots, fn (string $root): bool => str_starts_with("$namespace\\", "$root\\")) && $Ratify->pathsOf($namespace) !== []
                     || throw new InvalidArgumentException("{$PhpStanRule->key()} is about $place, which is neither a layer nor a folder or class of ".implode(' or ', $roots).', so it would report nothing.');
+            }
+        }
+    }
+
+    /**
+     * So that PHPStan by itself refuses a rule that is about a namespace which is not there. Ratify reports the others.
+     *
+     * @throws InvalidArgumentException when a place of `in` is in a namespace of the project, and nothing has its name
+     */
+    private static function refuseUnknown(Ratify $Ratify): void
+    {
+        $roots = array_keys($Ratify->Source->roots);
+
+        foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
+            foreach (array_intersect($PhpStanRule->places(), Name::all($PhpStanRule->in ?? [])) as $place) {
+                if (! array_any($roots, fn (string $root): bool => str_starts_with("$place\\", "$root\\")) || $Ratify->pathsOf($place) !== []) {
+                    continue;
+                }
+
+                // A class that shares a file has no path. This reads the project, and only when the place is probably wrong.
+                array_any($Ratify->Subjects->all(), fn (Subject $Subject): bool => $Subject->class !== null && Ratify::nameMatches($place, $Subject->class))
+                    || throw new InvalidArgumentException("{$PhpStanRule->key()} is about $place, and there is no such folder or class, so it would report nothing.");
             }
         }
     }
@@ -306,7 +338,7 @@ final readonly class PhpStan implements OwnsRules, Tool
         return $values;
     }
 
-    /** Cases as the names of their layers, and `%` as neon has it, where it otherwise begins the name of a parameter. */
+    /** Cases as their values, and `%` as neon has it, where it otherwise begins the name of a parameter. */
     private static function escaped(mixed $value): mixed
     {
         if (is_array($value)) {
@@ -314,7 +346,7 @@ final readonly class PhpStan implements OwnsRules, Tool
         }
 
         if ($value instanceof BackedEnum) {
-            return $value->name;
+            return Name::of($value);
         }
 
         return is_string($value) ? str_replace('%', '%%', $value) : $value;

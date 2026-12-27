@@ -6,7 +6,6 @@ use Zerotoprod\Ratify\Exclusion;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Tool;
 use Zerotoprod\Ratify\WritesFiles;
-use Zerotoprod\RatifyPlugins\Found;
 
 /** Pint, which reads pint.json, as IDEs do. */
 final readonly class Pint implements Tool, WritesFiles
@@ -32,7 +31,7 @@ final readonly class Pint implements Tool, WritesFiles
     public function files(Ratify $Ratify): array
     {
         // Pint takes a `*` in `exclude` as itself, so each folder is written out.
-        $settings = ['preset' => $this->preset, 'exclude' => [...$this->exclude, ...Found::planted($Ratify)], 'rules' => (object) self::rules($Ratify)];
+        $settings = ['preset' => $this->preset, 'exclude' => [...$this->exclude, ...$Ratify->skippedPaths()], 'rules' => (object) self::rules($Ratify)];
 
         return ['pint.json' => json_encode($settings, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n"];
     }
