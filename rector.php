@@ -7,4 +7,5 @@ use Zerotoprod\RatifyPlugins\Rector\Rector;
 
 $Architecture = Architecture::load(__DIR__.'/architecture.php');
 
-return $Architecture->plugin(Rector::class)->configure($Architecture);
+// Not parallel: the workers of Rector load PHPStan Turbo, which segfaults beside pcov.
+return $Architecture->plugin(Rector::class)->configure($Architecture)->withoutParallel();
