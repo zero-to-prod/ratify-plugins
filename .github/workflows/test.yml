@@ -7,26 +7,56 @@ on:
     branches: [ main ]
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        php-version: [ "8.6", "8.5", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1" ]
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Create .env
-        run: touch .env
+      - name: Install PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: intl
+          coverage: pcov
 
-      - name: Set PHP version in .env
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Run checks
+        run: composer check
+
+  test:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: [ "8.6", "8.5", "8.4" ]
+        laravel: [ "13" ]
+        dependencies: [ "highest" ]
+        include:
+          - php-version: "8.4"
+            laravel: "13"
+            dependencies: "lowest"
+
+    name: PHP ${{ matrix.php-version }}, Laravel ${{ matrix.laravel }}, ${{ matrix.dependencies }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: intl
+          coverage: none
+
+      - name: Install dependencies
         run: |
-          echo "PHP_COMPOSER=${{ matrix.php-version }}" >> .env
-          echo "PHP_VERSION=${{ matrix.php-version }}" >> .env
+          composer update --prefer-dist --no-interaction --no-progress \
+            --with "laravel/framework:^${{ matrix.laravel }}.0" \
+            ${{ matrix.dependencies == 'lowest' && '--prefer-lowest' || '' }}
 
-      - name: Install dependencies (composer update) for PHP
-        run: sh dock composer update
-
-      - name: Run PHPUnit tests for PHP
-        run: sh dock test
+      - name: Run tests
+        run: composer test

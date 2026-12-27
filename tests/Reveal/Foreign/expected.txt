@@ -1,0 +1,1 @@
+Domain/UseCases/RevealRule.php:12 shop.reveal

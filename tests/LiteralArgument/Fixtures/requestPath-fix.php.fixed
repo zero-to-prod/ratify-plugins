@@ -1,0 +1,18 @@
+<?php
+
+namespace Fixtures\RequestPathFix;
+
+use Acme\Fixture\Routes\Api;
+use Acme\Fixture\Routes\Web;
+use Illuminate\Foundation\Testing\TestCase;
+use Illuminate\Support\Facades\Route;
+
+function request(TestCase $test, string $id): void
+{
+    $test->get(Web::checkout->uri());
+    $test->getJson(Api::orders->uri());
+    $test->get('/orders');
+    $test->get(Api::orderPattern->uri());
+    $test->get('/links/'.$id);
+    Route::middleware('web')->get(Web::checkout->value, UpController::class);
+}

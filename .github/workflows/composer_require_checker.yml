@@ -7,11 +7,10 @@ jobs:
   composer-require-checker:
     name: Composer Require Checker
     runs-on: ubuntu-latest
-    continue-on-error: ${{ github.event.pull_request.base.ref != 'main' }}
 
     strategy:
       matrix:
-        php-version: [ "8.6", "8.5", "8.4", "8.3", "8.2", "8.1", "8.0", "7.4", "7.3", "7.2", "7.1" ]
+        php-version: [ "8.6", "8.5", "8.4" ]
 
     steps:
       - uses: actions/checkout@v7
@@ -21,9 +20,11 @@ jobs:
         run: git config --global --add safe.directory /github/workspace
       - name: Install PHP and Composer
         uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
       - name: Install project dependencies
         run: composer install --no-plugins --no-interaction
       - name: Run ComposerRequireChecker
         run: |
           wget -O composer-require-checker.phar https://github.com/maglnet/ComposerRequireChecker/releases/latest/download/composer-require-checker.phar
-          XDEBUG_MODE=off php composer-require-checker.phar check ./composer.json
+          XDEBUG_MODE=off php composer-require-checker.phar check --config-file=composer-require-checker.json ./composer.json

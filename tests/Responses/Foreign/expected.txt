@@ -1,0 +1,3 @@
+Domain/UseCases/ResponseBodyRule.php:12 shop.respondWithModel
+Presentation/Failures/ResponseBodyRule.php:12 shop.respondWithModel
+routes/site.php:7 shop.respondWithModel

@@ -1,0 +1,1 @@
+Persistence/Queries/ColumnStringRule.php:17 shop.columnString

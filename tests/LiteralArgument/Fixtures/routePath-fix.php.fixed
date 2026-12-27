@@ -1,0 +1,17 @@
+<?php
+
+namespace Fixtures\RoutePathFix;
+
+use Acme\Fixture\Routes\Api;
+use Acme\Fixture\Routes\Web;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Route;
+
+function register(Router $router, object $test): void
+{
+    Route::get(Web::checkout->value, UpController::class);
+    Route::middleware('web')->post(Api::orders->value, BucketsController::class);
+    Route::get('/nowhere', NowhereController::class);
+    $router->get(Api::customers->value);
+    $test->get('/orders');
+}

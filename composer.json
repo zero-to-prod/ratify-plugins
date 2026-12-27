@@ -1,11 +1,18 @@
 {
   "name": "zero-to-prod/ratify-plugins",
-  "description": "Plugins for the ratify verification framework",
+  "description": "Plugins for ratify: PHPStan, Rector, Pest and Pint, and the rules that they check",
   "license": "MIT",
   "type": "library",
   "keywords": [
     "zero-to-prod",
-    "ratify-plugins"
+    "ratify",
+    "ratify-plugins",
+    "architecture",
+    "static-analysis",
+    "phpstan",
+    "rector",
+    "pest",
+    "laravel"
   ],
   "readme": "./README.md",
   "time": "2026-12-27",
@@ -32,11 +39,59 @@
     }
   ],
   "require": {
-    "php": ">=8.4",
-    "zero-to-prod/package-helper": "^1.1.3"
+    "php": "^8.4",
+    "ext-tokenizer": "*",
+    "nikic/php-parser": "^5.6",
+    "symfony/finder": "^7.4 || ^8.0",
+    "symfony/process": "^7.4 || ^8.0",
+    "zero-to-prod/package-helper": "^1.1.3",
+    "zero-to-prod/ratify": "^1.6"
   },
   "require-dev": {
-    "phpunit/phpunit": "<12.0"
+    "ext-intl": "*",
+    "inertiajs/inertia-laravel": "^3.8",
+    "larastan/larastan": "^3.16",
+    "laravel/framework": "^13.17",
+    "laravel/pint": "^1.30",
+    "mockery/mockery": "^1.6",
+    "orchestra/testbench": "^11.0",
+    "pestphp/pest": "^5.1",
+    "pestphp/pest-plugin-arch": "^5.0",
+    "pestphp/pest-plugin-phpstan": "^5.4",
+    "pestphp/pest-plugin-rector": "^5.1",
+    "phpstan/phpstan": "^2.2",
+    "rector/rector": "^2.9",
+    "spatie/laravel-typescript-transformer": "^3.4",
+    "zero-to-prod/data-model": "^81.20"
+  },
+  "suggest": {
+    "phpstan/phpstan": "^2.2, for the PhpStan plugin and every plugin that brings a rule of it",
+    "larastan/larastan": "^3.16, for those rules to know the types of Laravel",
+    "illuminate/database": "^13.17, for the PhpStan plugin, whose rules know the classes of Laravel. laravel/framework has all of illuminate",
+    "illuminate/http": "^13.17, as illuminate/database",
+    "illuminate/support": "^13.17, as illuminate/database",
+    "rector/rector": "^2.9, for the Rector plugin and every plugin that brings a rule of it",
+    "pestphp/pest": "^5.1, for the PestArch plugin and every plugin that brings an arch test",
+    "pestphp/pest-plugin-arch": "^5.0, for the PestArch plugin",
+    "pestphp/pest-plugin-phpstan": "^5.4, for PHPStan to read tests that are written with Pest",
+    "pestphp/pest-plugin-rector": "^5.1, for the sets of rules that Pest has for Rector",
+    "laravel/pint": "^1.30, for the Pint plugin",
+    "inertiajs/inertia-laravel": "^3.8, for what the Responses and Storage plugins say of Inertia",
+    "zero-to-prod/data-model": "^81.20, for DataModels, which several plugins ask for",
+    "zero-to-prod/db-model": "^1.2, for enums of columns, which the ColumnString plugin reads. It needs PHP 8.5"
+  },
+  "conflict": {
+    "illuminate/database": "<13.17",
+    "inertiajs/inertia-laravel": "<3.8",
+    "larastan/larastan": "<3.16",
+    "laravel/framework": "<13.17",
+    "laravel/pint": "<1.30",
+    "pestphp/pest": "<5.1",
+    "pestphp/pest-plugin-arch": "<5.0",
+    "phpstan/phpstan": "<2.2",
+    "rector/rector": "<2.9",
+    "zero-to-prod/data-model": "<81.20",
+    "zero-to-prod/db-model": "<1.2"
   },
   "autoload": {
     "psr-4": {
@@ -45,10 +100,62 @@
   },
   "autoload-dev": {
     "psr-4": {
+      "Acme\\Fixture\\": "tests/Project/app/",
       "Tests\\": "tests/"
-    }
+    },
+    "exclude-from-classmap": [
+      "tests/*/Fixtures/",
+      "tests/*/Foreign/",
+      "tests/*/Source/"
+    ]
   },
   "bin": [
     "bin/zero-to-prod-ratify-plugins"
-  ]
+  ],
+  "scripts": {
+    "prepare": "@php -r \"require 'vendor/autoload.php'; require 'vendor/larastan/larastan/bootstrap.php';\"",
+    "test": [
+      "Composer\\Config::disableProcessTimeout",
+      "@prepare",
+      "pest --parallel"
+    ],
+    "coverage": [
+      "Composer\\Config::disableProcessTimeout",
+      "@prepare",
+      "pest --parallel --coverage --min=100"
+    ],
+    "analyse": [
+      "@prepare",
+      "phpstan analyse --memory-limit=1G"
+    ],
+    "format": "pint",
+    "lint": "pint --test",
+    "rector": "rector process",
+    "rector-lint": "rector process --dry-run",
+    "architecture-write": "@php architecture-write.php",
+    "check": [
+      "Composer\\Config::disableProcessTimeout",
+      "@composer validate --strict --no-check-lock",
+      "@lint",
+      "@rector-lint",
+      "@analyse",
+      "@coverage"
+    ],
+    "fix": [
+      "@rector",
+      "@architecture-write",
+      "@format"
+    ]
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "scripts-descriptions": {
+    "prepare": "Boots the application of Larastan once, as tests that run at the same time would each clear its caches for the others"
+  }
 }

@@ -1,0 +1,3 @@
+Presentation/Endpoints/RouteRegistrationRule.php:15 shop.routeRegistration
+Presentation/Endpoints/RouteRegistrationRule.php:16 shop.routeRegistration
+Presentation/Endpoints/RouteRegistrationRule.php:17 shop.routeRegistration

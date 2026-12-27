@@ -1,0 +1,3 @@
+Presentation/Endpoints/ModelConstructionRule.php:15 shop.input
+Presentation/Endpoints/ModelConstructionRule.php:16 shop.headerInput
+Presentation/Endpoints/ModelConstructionRule.php:17 shop.output

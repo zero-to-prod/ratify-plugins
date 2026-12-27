@@ -1,0 +1,5 @@
+Domain/UseCases/ForbiddenClass.php:5 shop.noLogging
+Domain/UseCases/ForbiddenClass.php:11 shop.noLogging
+Domain/UseCases/ForbiddenSyntax.php:9 shop.fixme
+Domain/UseCases/ForbiddenSyntax.php:10 shop.exit
+Domain/UseCases/NoConfig.php:9 shop.config

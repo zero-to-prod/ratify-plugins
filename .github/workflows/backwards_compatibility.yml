@@ -2,23 +2,27 @@ name: backwards_compatibility
 
 on:
   push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
 
 jobs:
   roave-backwards-compatibility-check:
     name: Roave Backwards Compatibility Check
     runs-on: ubuntu-latest
-    continue-on-error: ${{ github.event.pull_request.base.ref != 'main' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Set safe directory
-        run: git config --global --add safe.directory /github/workspace
+      - name: Install PHP and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+      - name: Install the backwards compatibility checker
+        run: |
+          mkdir -p "${RUNNER_TEMP}/bc"
+          composer require --working-dir="${RUNNER_TEMP}/bc" --no-interaction --no-progress roave/backward-compatibility-check:^8.27
       - name: Check for Backwards Compatibility Breaks
         run: |
-          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
-
-          docker run --rm \
-            -v "${GITHUB_WORKSPACE}":/github/workspace \
-            -w /github/workspace \
-            nyholm/roave-bc-check-ga
+          PREV_TAG=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null) || { echo "Nothing is released yet."; exit 0; }
+          "${RUNNER_TEMP}/bc/vendor/bin/roave-backward-compatibility-check" --from="$PREV_TAG"

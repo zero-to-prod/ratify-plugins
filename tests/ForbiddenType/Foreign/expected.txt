@@ -1,0 +1,3 @@
+Domain/UseCases/ModelParameter.php:9 shop.modelParameter
+Domain/UseCases/ModelReturnType.php:9 shop.modelReturnType
+Domain/UseCases/PrimitiveName.php:9 shop.price

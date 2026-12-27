@@ -1,0 +1,23 @@
+<?php
+
+use PHPStan\Analyser\Error;
+use Tests\PhpStan\Fixtures\PlantedRule;
+use Tests\PhpStan\PlantedRuleTestCase;
+
+pest()->extend(PlantedRuleTestCase::class);
+
+it('runs a rule with its options and what it shares', function () {
+    $this->useRule(PlantedRule::class);
+    $errors = $this->gatherAnalyserErrors([__DIR__.'/Fixtures/calls.php']);
+
+    expect(array_map(fn (Error $Error): string => "{$Error->getLine()} {$Error->getIdentifier()} {$Error->getMessage()} {$Error->getTip()}", $errors))->toBe([
+        '3 app.planted @100% <Name>::class rules, values Do not.',
+        '4 app.planted @100% <Name>::class rules, values Do not.',
+    ]);
+});
+
+it('turns off what an exemption names of it', function () {
+    $this->useRule(PlantedRule::class);
+
+    expect(array_map(fn (Error $Error): ?int => $Error->getLine(), $this->gatherAnalyserErrors([__DIR__.'/Fixtures/Off/calls.php'])))->toBe([3]);
+});

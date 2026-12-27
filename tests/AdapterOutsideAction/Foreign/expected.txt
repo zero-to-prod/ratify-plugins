@@ -1,0 +1,5 @@
+Domain/Billing/AdapterOutsideActionRule.php:11 shop.adapterOutsideAction
+Domain/Billing/AdapterOutsideActionRule.php:12 shop.adapterOutsideAction
+Domain/UseCases/AdapterOutsideActionRule.php:14 shop.adapterOutsideAction
+Domain/UseCases/AdapterOutsideActionRule.php:15 shop.adapterOutsideAction
+Domain/UseCases/AdapterOutsideActionRule.php:16 shop.queryOutsideDb

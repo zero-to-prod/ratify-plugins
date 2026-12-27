@@ -1,0 +1,1 @@
+Domain/UseCases/ArithmeticOnNameRule.php:9 shop.stock

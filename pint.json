@@ -1,0 +1,52 @@
+{
+    "preset": "laravel",
+    "exclude": [
+        "tests/AdapterOutsideAction/Fixtures",
+        "tests/ApiCall/Fixtures",
+        "tests/ArithmeticOnName/Fixtures",
+        "tests/ColumnString/Fixtures",
+        "tests/ForbiddenCall/Fixtures",
+        "tests/ForbiddenCode/Fixtures",
+        "tests/ForbiddenType/Fixtures",
+        "tests/ImpureNoun/Fixtures",
+        "tests/InlineDecision/Fixtures",
+        "tests/LiteralArgument/Fixtures",
+        "tests/ModelConstruction/Fixtures",
+        "tests/PestArch/Fixtures",
+        "tests/PhpStan/Fixtures",
+        "tests/Rector/Fixtures",
+        "tests/ReplaceFuncCall/Fixtures",
+        "tests/Responses/Fixtures",
+        "tests/Reveal/Fixtures",
+        "tests/Routes/Fixtures",
+        "tests/SourceKey/Fixtures",
+        "tests/Storage/Fixtures",
+        "tests/TypedArgument/Fixtures",
+        "tests/AdapterOutsideAction/Foreign",
+        "tests/ApiCall/Foreign",
+        "tests/ArithmeticOnName/Foreign",
+        "tests/ColumnString/Foreign",
+        "tests/ForbiddenCall/Foreign",
+        "tests/ForbiddenCode/Foreign",
+        "tests/ForbiddenType/Foreign",
+        "tests/ImpureNoun/Foreign",
+        "tests/InlineDecision/Foreign",
+        "tests/LiteralArgument/Foreign",
+        "tests/ModelConstruction/Foreign",
+        "tests/PhpStan/Foreign",
+        "tests/Responses/Foreign",
+        "tests/Reveal/Foreign",
+        "tests/Routes/Foreign",
+        "tests/SourceKey/Foreign",
+        "tests/Storage/Foreign",
+        "tests/TypedArgument/Foreign",
+        "tests/Rector/Source",
+        "tests/Project/app"
+    ],
+    "rules": {
+        "method_argument_space": {
+            "on_multiline": "ensure_fully_multiline",
+            "attribute_placement": "same_line"
+        }
+    }
+}

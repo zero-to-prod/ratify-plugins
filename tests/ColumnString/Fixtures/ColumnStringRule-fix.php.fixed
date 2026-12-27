@@ -1,0 +1,26 @@
+<?php
+
+namespace Acme\Fixture\Fixtures\ColumnFix;
+
+use Acme\Fixture\Models\Order;
+use Acme\Fixture\Models\User;
+use Acme\Fixture\Sources\Pgsql\Orders;
+use Acme\Fixture\Sources\Pgsql\Users;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+
+function queries(User $User, Model $Model, string $id): void
+{
+    User::query()->where(Users::email->value, $id);
+    User::where(Users::name->value, 'email');
+    Order::query()->orderByDesc(Orders::revision->value)->pluck(Orders::note->value);
+    $User->update([Users::name->value => $id]);
+    User::factory()->createOne([Users::password->value => $id]);
+    $Model->getAttribute('email');
+    DB::table('users')->where('email', $id);
+    User::query()->where('users.email', $id);
+    User::query()->get(['name as author', 'users.'.'name']);
+    User::query()->where('note', $id);
+    User::query()->join('orders', 'user_id', '=', 'id');
+    $User->hasMany(Order::class, 'id', 'id');
+}

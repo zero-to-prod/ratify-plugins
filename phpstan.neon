@@ -1,0 +1,10 @@
+# The level, the paths and what is planted are in architecture.php, which phpstan.php reads.
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/pestphp/pest/extension.neon
+    - vendor/pestphp/pest-plugin-phpstan/extension.neon
+    - phpstan.php
+
+parameters:
+    # The oldest version supported, so that nothing newer is used by mistake.
+    phpVersion: 80400

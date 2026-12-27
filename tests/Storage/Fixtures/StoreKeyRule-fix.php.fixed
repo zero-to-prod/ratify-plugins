@@ -1,0 +1,17 @@
+<?php
+
+namespace Fixtures\StoreKeyFix;
+
+use Acme\Fixture\Enums\SessionKey;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Session;
+
+function keys(Request $Request): void
+{
+    session(SessionKey::pendingOrder->value);
+    session()->get(SessionKey::pendingOrder->value); session('unknown');
+    Session::put(SessionKey::pendingOrder->value, 1);
+    $Request->session()->forget(SessionKey::pendingOrder->value.$Request->path());
+    session(['pending_order' => 1]);
+    Session::only(SessionKey::pendingOrder->value);
+}
