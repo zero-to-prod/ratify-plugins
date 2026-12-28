@@ -11,7 +11,7 @@ pest()->extend(FixtureRuleTestCase::class);
 it('reports the marked lines and nothing else', function (string $recipe, string $fixture) {
     $this->assertRecipeReports($recipe, __DIR__."/Fixtures/$fixture.php");
 })->with([
-    ['codes', 'arrayShape'], ['codes', 'dbFacade'], ['codes', 'match'], ['codes', 'todo'],
+    ['codes', 'arrayShape'], ['codes', 'attributeDescription'], ['codes', 'dbFacade'], ['codes', 'match'], ['codes', 'todo'],
     ['config', 'config'], ['config', 'config-edges'],
 ]);
 

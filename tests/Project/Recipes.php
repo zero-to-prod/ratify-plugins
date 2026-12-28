@@ -16,6 +16,7 @@ use Acme\Fixture\Values\CredentialValue;
 use Acme\Fixture\Values\EmailAddressValue;
 use Acme\Fixture\Values\RefreshTokenValue;
 use Acme\Fixture\Values\RevisionValue;
+use Attribute;
 use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -64,6 +65,7 @@ use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\AnyOf;
+use Zerotoprod\Ratify\Selectors\HavingAttribute;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Named;
@@ -427,6 +429,7 @@ final class Recipes
             new ForbiddenCode('match', message: 'Name the decision.', nodes: [Match_::class]),
             new ForbiddenCode('arrayShape', message: 'Read the value into a DataModel.', comments: '/@var\s+\??(?:array|object)\{/'),
             new ForbiddenCode('todo', message: 'Remove the to-do marker.', comments: '/\bTODO\b|@todo\b/'),
+            new ForbiddenCode('attributeDescription', message: 'Write the description as #[Documentation(\'...\')] on the attribute, not in a docblock.', comments: '/\/\*\*[\s*]*[^@\s*\/]/', of: new HavingAttribute(Attribute::class)),
         ];
     }
 

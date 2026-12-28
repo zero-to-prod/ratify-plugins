@@ -9,6 +9,7 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Scalar\InterpolatedString;
 use Zerotoprod\Ratify\Preset;
+use Zerotoprod\Ratify\Selector;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 /** These names, nodes or comments are not written here. Register one for each reason. */
@@ -34,6 +35,7 @@ final readonly class ForbiddenCode implements Preset
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
      * @param  list<BackedEnum|string>  $except  places it is not about
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
+     * @param  Selector|null  $of  the classes it is about
      *
      * @throws InvalidArgumentException when it forbids nothing
      */
@@ -47,6 +49,7 @@ final readonly class ForbiddenCode implements Preset
         private array $except = [],
         private ?string $identifier = null,
         private array $mayMatchNothing = [],
+        private ?Selector $of = null,
     ) {
         [...$classes, ...$nodes] !== [] || $comments !== null || throw new InvalidArgumentException("$name forbids nothing.");
     }
@@ -54,7 +57,7 @@ final readonly class ForbiddenCode implements Preset
     public function define(): array
     {
         return [new PhpStanRule(ForbiddenCodeRule::class, ['message' => $this->message, ...array_filter([
-            'classes' => $this->classes, 'nodes' => $this->nodes, 'comments' => $this->comments,
+            'classes' => $this->classes, 'nodes' => $this->nodes, 'comments' => $this->comments, 'of' => $this->of,
         ])], $this->name, $this->in, $this->except, $this->identifier, mayMatchNothing: $this->mayMatchNothing)];
     }
 }

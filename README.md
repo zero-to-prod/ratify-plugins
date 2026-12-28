@@ -443,9 +443,11 @@ new ForbiddenCode('dbFacade', message: 'Use Eloquent.', classes: ['Illuminate\Su
 new ForbiddenCode('match', message: 'Name the decision.', nodes: [Match_::class]),
 
 new ForbiddenCode('todo', message: 'Remove the to-do marker.', comments: '/\bTODO\b/'),
+
+new ForbiddenCode('attributeDescription', message: 'Write the description as #[Documentation(\'...\')] on the attribute, not in a docblock.', comments: '/\/\*\*[\s*]*[^@\s*\/]/', of: new HavingAttribute(Attribute::class)),
 ```
 
-`ForbiddenCode::logic` contains the nodes of code that decides, calculates, or defers.
+`ForbiddenCode::logic` contains the nodes of code that decides, calculates, or defers. The `of` argument takes a selector, and the rule applies in a namespace that declares a class it selects.
 
 <a name="forbidden-type"></a>
 #### ForbiddenType
@@ -727,7 +729,7 @@ For convenience, the following table lists the arguments that are accepted by ea
 | `AllowedType` | `name`, `builtIn`, `classes`, `message`, `targets`, `lists`, `methods`, `in`, `except`, `mayMatchNothing` |
 | `CallArgument` | `name`, `calls`, `must`, `message`, `parameters`, `required`, `in`, `except`, `identifier`, `mayMatchNothing` |
 | `ForbiddenCall` | `name`, `calls`, `message`, `minArguments`, `in`, `except`, `identifier`, `mayMatchNothing` |
-| `ForbiddenCode` | `name`, `message`, `classes`, `nodes`, `comments`, `in`, `except`, `identifier`, `mayMatchNothing` |
+| `ForbiddenCode` | `name`, `message`, `classes`, `nodes`, `comments`, `in`, `except`, `identifier`, `mayMatchNothing`, `of` |
 | `ForbiddenOperation` | `name`, `names`, `operators`, `message`, `operand`, `in`, `except`, `mayMatchNothing` |
 | `ForbiddenType` | `name`, `types`, `message`, `targets`, `names`, `in`, `except`, `mayMatchNothing` |
 | `InlineDecision` | `in`, `message`, `asking`, `branching`, `computing`, `except`, `mayMatchNothing` |

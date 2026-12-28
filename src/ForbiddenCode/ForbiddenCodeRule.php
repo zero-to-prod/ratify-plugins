@@ -6,10 +6,12 @@ use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
+use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PhpToken;
+use Zerotoprod\RatifyPlugins\PhpStan\ClassMatcher;
 use Zerotoprod\RatifyPlugins\PhpStan\FileCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\Finding;
 use Zerotoprod\RatifyPlugins\PhpStan\Places;
@@ -24,6 +26,7 @@ final readonly class ForbiddenCodeRule implements FileCheck
      * @param  list<string>  $classes  classes and namespaces
      * @param  list<string>  $nodes
      * @param  string|null  $comments  a regular expression
+     * @param  ClassMatcher|null  $of  the classes it is about
      *
      * @throws InvalidArgumentException when `nodes` names no node, or `comments` is not a regular expression
      */
@@ -33,6 +36,7 @@ final readonly class ForbiddenCodeRule implements FileCheck
         private array $classes = [],
         private array $nodes = [],
         private ?string $comments = null,
+        private ?ClassMatcher $of = null,
     ) {
         $comments === null || Syntax::assertPattern($comments, '`comments`');
 
@@ -43,6 +47,10 @@ final readonly class ForbiddenCodeRule implements FileCheck
 
     public function findings(array $nodes, string $namespace, Scope $Scope): array
     {
+        if (! $this->selects($nodes)) {
+            return [];
+        }
+
         return array_map(fn (int $line): Finding => new Finding($line, $this->message), [
             ...array_column(array_filter($this->classes === [] ? [] : $this->names($nodes), fn (array $name): bool => $this->Places->isIn($name[0], ...$this->classes)), 1),
             ...array_map(fn (Node $Node): int => $Node->getStartLine(), new NodeFinder()->find($nodes, $this->isForbidden(...))),
@@ -53,6 +61,25 @@ final readonly class ForbiddenCodeRule implements FileCheck
     private function isForbidden(Node $Node): bool
     {
         return array_any($this->nodes, fn (string $node): bool => $Node instanceof $node);
+    }
+
+    /**
+     * Whether the namespace declares a class that `of` selects. Every namespace without it.
+     *
+     * @param  array<Node>  $nodes
+     */
+    private function selects(array $nodes): bool
+    {
+        $of = $this->of;
+
+        if ($of === null) {
+            return true;
+        }
+
+        return array_any(
+            Syntax::find($nodes, ClassLike::class),
+            fn (ClassLike $ClassLike): bool => $ClassLike->name !== null && $of->matches((string) $ClassLike->namespacedName),
+        );
     }
 
     /**
