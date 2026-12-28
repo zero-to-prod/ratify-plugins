@@ -22,6 +22,7 @@ enum ForeignLayer: string
     case routes = 'Acme\Shop\Presentation\Urls';
     case models = 'Acme\Shop\Persistence\Tables';
     case sources = 'Acme\Shop\Fields';
+    case naming = 'Acme\Shop\Naming';
     case integrations = 'Acme\Shop\Gateways';
     // One segment deeper than in this project.
     case calls = 'Acme\Shop\Gateways\<Region>\<System>\Requests';
