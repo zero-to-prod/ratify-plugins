@@ -12,25 +12,26 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 final readonly class ForbiddenCall implements Preset
 {
     /**
-     * @param  string  $name  what an exemption calls it, as `ForbiddenCallRule:name`, and its identifier unless it has another
      * @param  non-empty-array<int|string, mixed>  $calls  functions, and by class, trait or place the methods. CallList says what each entry means
-     * @param  string  $message  what to do instead
-     * @param  int  $minArguments  a call with fewer is allowed
+     * @param  string  $instead  what to do instead
+     * @param  string  $name  what an exemption calls it, as `ForbiddenCallRule:name`, and its identifier unless it has another
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
      * @param  list<BackedEnum|string>  $except  places it is not about
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places and class keys that may match nothing
+     * @param  int  $minArguments  a call with fewer is allowed
+     * @param  string|null  $identifier  that of its errors, when it has another than the name
      *
      * @throws InvalidArgumentException when there is no call, which would report nothing
      */
     public function __construct(
-        private string $name,
         private array $calls,
-        private string $message,
-        private int $minArguments = 0,
+        private string $instead,
+        private string $name,
         private ?array $in = null,
         private array $except = [],
-        private ?string $identifier = null,
         private array $mayMatchNothing = [],
+        private int $minArguments = 0,
+        private ?string $identifier = null,
     ) {
         CallList::assertLists($calls, $name);
     }
@@ -39,12 +40,12 @@ final readonly class ForbiddenCall implements Preset
     {
         return [new PhpStanRule(
             ForbiddenCallRule::class,
-            ['calls' => $this->calls, 'message' => $this->message, 'minArguments' => $this->minArguments, 'mayMatchNothing' => $this->mayMatchNothing],
-            $this->name,
-            $this->in,
-            $this->except,
-            $this->identifier,
+            ['calls' => $this->calls, 'instead' => $this->instead, 'minArguments' => $this->minArguments, 'mayMatchNothing' => $this->mayMatchNothing],
+            name: $this->name,
+            in: $this->in,
+            except: $this->except,
             mayMatchNothing: $this->mayMatchNothing,
+            identifier: $this->identifier,
             mustExist: CallList::places($this->calls, $this->mayMatchNothing),
         )];
     }

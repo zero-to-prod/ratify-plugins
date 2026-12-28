@@ -7,7 +7,7 @@ use Zerotoprod\Ratify\Difference;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
+use Zerotoprod\RatifyPlugins\ForbiddenComment\ForbiddenComment;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 
@@ -37,12 +37,12 @@ it('is weaker when more is left out', function (array $before, array $after) {
         ->and(new Difference($Before, $Before)->changes)->toBeEmpty();
 })->with([
     'by PHPStan' => [
-        [new PhpStan(9, ['app'])],
-        [new PhpStan(9, ['app'], excludePaths: ['app/Models'])],
+        [new PhpStan(['app'], 9)],
+        [new PhpStan(['app'], 9, skipping: ['app/Models'])],
     ],
     'by a rule' => [
-        [new PhpStan(9, ['app']), new ForbiddenCode('todo', 'Remove it.', comments: '/TODO/')],
-        [new PhpStan(9, ['app']), new ForbiddenCode('todo', 'Remove it.', comments: '/TODO/', except: ['app/Models'])],
+        [new PhpStan(['app'], 9), new ForbiddenComment('/TODO/', 'Remove it.', 'todo')],
+        [new PhpStan(['app'], 9), new ForbiddenComment('/TODO/', 'Remove it.', 'todo', except: ['app/Models'])],
     ],
 ]);
 
@@ -50,7 +50,7 @@ it('turns off an identifier of PHPStan where it is exempt', function () {
     $Ratify = definitionWith([
         new Exempt([Layer::models, 'app/Helpers/Money.php'], from: 'property.uninitializedReadonly', because: 'A test.'),
         new Exempt('app/Rules', from: 'return.type', because: 'A test.', mayChangeNothing: true),
-        new PhpStan(9, ['app']),
+        new PhpStan(['app'], 9),
     ]);
     $root = $Ratify->root;
 
@@ -62,14 +62,14 @@ it('turns off an identifier of PHPStan where it is exempt', function () {
 });
 
 it('leaves a Rule its name, and takes its exemption for none of its tools', function () {
-    $Ratify = definitionWith([new PestArch, new PhpStan(9, ['app'])]);
+    $Ratify = definitionWith([new PestArch, new PhpStan(['app'], 9)]);
 
     expect($Ratify->tool(PhpStan::class)->owns('dataModels.kind', $Ratify))->toBeTrue();
 });
 
 it('writes the settings of PHPStan once, to a file that is named for them', function () {
     // A path of its own, so that the file is not there.
-    $Ratify = definitionWith([new PhpStan(9, ['app/'.bin2hex(random_bytes(8))])]);
+    $Ratify = definitionWith([new PhpStan(['app/'.bin2hex(random_bytes(8))], 9)]);
     $file = $Ratify->tool(PhpStan::class)->file($Ratify);
 
     try {

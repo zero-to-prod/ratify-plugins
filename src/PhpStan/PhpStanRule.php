@@ -18,12 +18,12 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
     /**
      * @param  class-string<FileCheck|NodeCheck<covariant Node>>  $class
      * @param  array<string, mixed>  $options  the arguments of its constructor, by name. A Selector in it reaches the check as a ClassMatcher
-     * @param  string|null  $entry  the name of this one, for a check that is on more than once. An exemption may give it as `Rule:entry`, and it is the identifier unless there is another
+     * @param  string|null  $name  what an exemption calls this one, as `Rule:name`, when the check is on more than once. It is the identifier unless there is another
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
      * @param  list<BackedEnum|string>  $except  places it is not about
-     * @param  string|null  $identifier  that of its errors. Without it that is the entry, or the class without `Rule`, as `loadedRelation` for LoadedRelationRule
-     * @param  string|null  $tip  a line of advice under the message
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places and class keys that may match nothing
+     * @param  string|null  $identifier  that of its errors. Without it that is the name, or the class without `Rule`, as `loadedRelation` for LoadedRelationRule
+     * @param  string|null  $tip  a line of advice under the message
      * @param  list<BackedEnum|string>  $mustExist  places beside those of `in`, such as the keys of `calls`, without which it would report nothing
      *
      * @throws InvalidArgumentException when it is about nowhere, which would report nothing without an error, or a place has `**`
@@ -31,12 +31,12 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
     public function __construct(
         public string $class,
         public array $options = [],
-        public ?string $entry = null,
+        public ?string $name = null,
         public ?array $in = null,
         public array $except = [],
+        public array $mayMatchNothing = [],
         public ?string $identifier = null,
         public ?string $tip = null,
-        public array $mayMatchNothing = [],
         public array $mustExist = [],
     ) {
         $in !== [] || throw new InvalidArgumentException("{$this->key()} is about nowhere. Name a place in `in`, or leave it out for everywhere.");
@@ -49,7 +49,7 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
 
     public function key(): string
     {
-        return $this->entry === null ? $this->class : "$this->class:$this->entry";
+        return $this->name === null ? $this->class : "$this->class:$this->name";
     }
 
     /** @return list<string> the namespaces, classes and paths of `in` and `mustExist`, for ratify to say which are not there */

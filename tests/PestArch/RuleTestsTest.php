@@ -66,7 +66,7 @@ it('asks all that a rule expects in its one test', function () {
 it('has no test for what only another tool checks', function () {
     $Ordered = new OrderParametersBy(['First']);
     $results = PlantedProject::results(countingProject('final'), [
-        new PestArch, new Rector(['src']), new ForbiddenText('functions', ['src'], '/exit/', 'Do not.'),
+        new PestArch, new Rector(['src']), new ForbiddenText('/exit/', 'Do not.', 'functions', ['src']),
         new EveryClass(new Implementing('Countable'), must: [$Ordered], because: 'So.', name: 'ordered'),
         new EveryClass(new Implementing('Countable'), must: [new BeFinal, $Ordered], because: 'So.', name: 'both'),
     ]);
@@ -121,7 +121,7 @@ it('fails for what breaks a rule that a plugin brings', function (bool $isBroken
             'src/Pages/Page.php' => $file('Pages', 'class Page { '.($isBroken ? "public ?\\$secret \$secret; " : '').'}'),
         ],
         [
-            new PestArch, new PhpStan(9, ['src']),
+            new PestArch, new PhpStan(['src'], 9),
             // The recipes for data models and for secrets.
             new EveryClass(new In('Acme\Planted\Models'), must: [new BeOfKind(Kind::Class_)], because: 'So.', name: 'dataModels.kind', mayMatchNothing: true),
             new EveryClass(new AllOf(new In('Acme\Planted\Models'), new OfKind(Kind::Class_)), must: [new BeFinal, new BeReadonly, new ExtendNothing, new UseTraits([$trait])], because: 'So.', name: 'dataModels', mayMatchNothing: true),

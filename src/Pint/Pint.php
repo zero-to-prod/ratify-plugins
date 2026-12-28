@@ -10,8 +10,8 @@ use Zerotoprod\Ratify\WritesFiles;
 /** Pint, which reads pint.json, as IDEs do. */
 final readonly class Pint implements Tool, WritesFiles
 {
-    /** @param  list<string>  $exclude  paths from the root, besides what is planted */
-    public function __construct(private string $preset, private array $exclude = []) {}
+    /** @param  list<string>  $skipping  paths from the root, besides what is planted */
+    public function __construct(private string $preset, private array $skipping = []) {}
 
     public function key(): string
     {
@@ -20,7 +20,7 @@ final readonly class Pint implements Tool, WritesFiles
 
     public function settings(Ratify $Ratify): array
     {
-        return ['preset' => $this->preset, 'exclude' => new Exclusion($this->exclude)];
+        return ['preset' => $this->preset, 'skipping' => new Exclusion($this->skipping)];
     }
 
     public function reads(): array
@@ -31,7 +31,7 @@ final readonly class Pint implements Tool, WritesFiles
     public function files(Ratify $Ratify): array
     {
         // Pint takes a `*` in `exclude` as itself, so each folder is written out.
-        $settings = ['preset' => $this->preset, 'exclude' => [...$this->exclude, ...$Ratify->skippedPaths()], 'rules' => (object) self::rules($Ratify)];
+        $settings = ['preset' => $this->preset, 'exclude' => [...$this->skipping, ...$Ratify->skippedPaths()], 'rules' => (object) self::rules($Ratify)];
 
         return ['pint.json' => json_encode($settings, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n"];
     }

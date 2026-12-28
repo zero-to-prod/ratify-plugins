@@ -23,8 +23,8 @@ function brokenProject(): array
 function plantedArchTests(): array
 {
     return [
-        new ForbiddenText('text', ['views'], '/planted\(/', 'Do not.'),
-        new ForbiddenText('otherText', ['views'], '/absent\(/', 'Do not.'),
+        new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views']),
+        new ForbiddenText('/absent\(/', 'Do not.', 'otherText', ['views']),
     ];
 }
 
@@ -52,7 +52,7 @@ it('gives each its exemption', function () {
 });
 
 it('fails when there is no file to look for the text in', function () {
-    $results = PlantedProject::results(['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.txt' => ''], [new PestArch, new ForbiddenText('text', ['views'], '/one/', 'Do not.')]);
+    $results = PlantedProject::results(['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.txt' => ''], [new PestArch, new ForbiddenText('/one/', 'Do not.', 'text', ['views'])]);
 
     expect(archResults($results))->toBe(['text' => false]);
 });
@@ -60,25 +60,25 @@ it('fails when there is no file to look for the text in', function () {
 it('takes files of another kind, in each of its folders', function () {
     $results = PlantedProject::results(
         ['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.twig' => 'clean', 'assets/two.js' => 'alert(1)'],
-        [new PestArch, new ForbiddenText('markup', ['views'], '/alert/', 'Do not.', '*.twig'), new ForbiddenText('both', ['views', 'assets'], '/alert/', 'Do not.', '*.*')],
+        [new PestArch, new ForbiddenText('/alert/', 'Do not.', 'markup', ['views'], '*.twig'), new ForbiddenText('/alert/', 'Do not.', 'both', ['views', 'assets'], '*.*')],
     );
 
     expect($results)->toMatchArray(['markup' => true, 'both' => false]);
 });
 
 it('refuses to be about no folder', function () {
-    new ForbiddenText('text', [], '/a/', 'Do not.');
+    new ForbiddenText('/a/', 'Do not.', 'text', []);
 })->throws(InvalidArgumentException::class, 'text has no folder.');
 
 it('refuses a pattern that is not one', function () {
-    expect(fn () => new ForbiddenText('text', ['views'], '/(/', 'Do not.'))->toThrow(InvalidArgumentException::class, 'text has /(/ as its pattern, which is not a regular expression.');
+    expect(fn () => new ForbiddenText('/(/', 'Do not.', 'text', ['views']))->toThrow(InvalidArgumentException::class, 'text has /(/ as its matching, which is not a regular expression.');
 });
 
 /** @param  list<Exempt>  $exemptions */
 function archTestDefinition(array $exemptions = [], string $text = 'text'): Ratify
 {
     return new Ratify(Project::root().'/tests/Project', [
-        new PestArch, new OtherArchTest('functions'), new ForbiddenText($text, ['resources/views'], '/one/', 'Do not.'), ...$exemptions,
+        new PestArch, new OtherArchTest('functions'), new ForbiddenText('/one/', 'Do not.', $text, ['resources/views']), ...$exemptions,
     ], ['Acme\Fixture' => 'app']);
 }
 

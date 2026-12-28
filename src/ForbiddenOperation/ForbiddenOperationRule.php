@@ -19,21 +19,25 @@ final readonly class ForbiddenOperationRule implements FileCheck
     /**
      * @internal
      *
-     * @param  string  $names  a regular expression for the names
      * @param  list<string>  $operators
+     * @param  string  $namesMatching  a regular expression for the names
      * @param  string  $operand  `literal` or `any`
      *
-     * @throws InvalidArgumentException when `names` is not a regular expression
+     * @throws InvalidArgumentException when `namesMatching` is not a regular expression
      */
-    public function __construct(private string $names, private array $operators, private string $message, private string $operand = 'any')
-    {
-        Syntax::assertPattern($names, '`names`');
+    public function __construct(
+        private array $operators,
+        private string $namesMatching,
+        private string $instead,
+        private string $operand = 'any',
+    ) {
+        Syntax::assertPattern($namesMatching, '`namesMatching`');
     }
 
     public function findings(array $nodes, string $namespace, Scope $Scope): array
     {
         return array_values(array_map(
-            fn (Expr $Expr): Finding => new Finding($Expr->getStartLine(), $this->message),
+            fn (Expr $Expr): Finding => new Finding($Expr->getStartLine(), $this->instead),
             array_filter(Syntax::find($nodes, Expr::class), $this->isForbidden(...)),
         ));
     }
@@ -44,7 +48,7 @@ final readonly class ForbiddenOperationRule implements FileCheck
             return false;
         }
 
-        $isNamed = fn (Expr $Expr): bool => preg_match($this->names, $this->nameOf($Expr) ?? '') === 1;
+        $isNamed = fn (Expr $Expr): bool => preg_match($this->namesMatching, $this->nameOf($Expr) ?? '') === 1;
         $isOperand = fn (Expr $Expr): bool => $this->operand === 'any' || $Expr instanceof Int_ || $Expr instanceof Float_;
 
         if ($Expr instanceof Expr\BinaryOp) {

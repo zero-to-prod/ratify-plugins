@@ -162,10 +162,10 @@ final readonly class Calls
     public const string configInText = '/\bconfig\s*+\(|\bConfig::|\bFacades\\\\Config\b|\bIlluminate\\\\(?:\w++\\\\)*?Config\\\\'
         .'|(?:\[|\b(?:app|make|resolve)\()\s*+([\'"])config\1/';
 
-    /** Functions that branch on their first argument, for InlineDecision. */
+    /** Functions that branch on their first argument, for ForbiddenDecision. */
     public const array branching = ['abort_if', 'abort_unless', 'throw_if', 'throw_unless'];
 
-    /** Classes whose methods work out an answer, for InlineDecision. */
+    /** Classes whose methods work out an answer, for ForbiddenDecision. */
     public const array computing = [Str::class, Stringable::class];
 
     /** Classes and functions of Laravel's that are pure, for Pure. */

@@ -12,10 +12,10 @@ use PhpParser\Node\Expr;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Zerotoprod\Ratify\Preset;
-use Zerotoprod\RatifyPlugins\CallArgument\BeFrom;
-use Zerotoprod\RatifyPlugins\CallArgument\BeOfType;
-use Zerotoprod\RatifyPlugins\CallArgument\BeWrittenAs;
-use Zerotoprod\RatifyPlugins\CallArgument\CallArgument;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeFrom;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeOfType;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeWrittenAs;
+use Zerotoprod\RatifyPlugins\EveryArgument\EveryArgument;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 
 /** What answers a request does so with a model, so that each body has a declared shape, and takes its headers from it. */
@@ -47,55 +47,54 @@ final readonly class Responses implements Preset
     /**
      * @param  list<BackedEnum|string>  $in  what answers requests, as namespaces or classes, and as paths for the files whose closures do. A body of JSON is checked everywhere
      * @param  list<BackedEnum|string>  $models  where the model of a body may be from. Without any, no body is checked
-     * @param  bool  $headers  whether headers that are written out are reported
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
+     * @param  bool  $headers  whether headers that are written out are reported
      */
-    public function __construct(private array $in, private array $models, private bool $headers = true, private array $mayMatchNothing = []) {}
+    public function __construct(private array $in, private array $models, private array $mayMatchNothing = [], private bool $headers = true) {}
 
     public function define(): array
     {
         return [...$this->models === [] ? [] : $this->bodies(), ...$this->headers ? $this->headers() : []];
     }
 
-    /** @return list<CallArgument> */
+    /** @return list<EveryArgument> */
     private function bodies(): array
     {
         $must = [new BeFrom($this->models), new BeOfType(['scalar', 'null'])];
 
         return [
-            new CallArgument(
-                'responseBody',
-                calls: ['response' => 0],
+            new EveryArgument(
+                ['response' => 0],
                 must: $must,
-                message: self::body,
-                parameters: ['content'],
+                instead: self::body,
+                name: 'responseBody',
                 in: $this->in,
-                identifier: 'respondWithModel',
                 mayMatchNothing: $this->mayMatchNothing,
+                parameters: ['content'],
+                identifier: 'respondWithModel',
             ),
             // A body of JSON is one wherever it is built. Without one it sends an empty array.
-            new CallArgument(
-                'jsonBody',
-                calls: [ResponseFactory::class => ['json' => 0], ResponseFacade::class => ['json' => 0], JsonResponse::class => ['__construct' => 0]],
+            new EveryArgument(
+                [ResponseFactory::class => ['json' => 0], ResponseFacade::class => ['json' => 0], JsonResponse::class => ['__construct' => 0]],
                 must: $must,
-                message: self::body,
+                instead: self::body,
+                name: 'jsonBody',
+                mayMatchNothing: $this->mayMatchNothing,
                 parameters: ['data'],
                 required: true,
                 identifier: 'respondWithModel',
-                mayMatchNothing: $this->mayMatchNothing,
             ),
         ];
     }
 
-    /** @return list<CallArgument|ForbiddenCall> */
+    /** @return list<EveryArgument|ForbiddenCall> */
     private function headers(): array
     {
-        $message = 'The headers of this response are written out here. Take them from the model.';
+        $instead = 'The headers of this response are written out here. Take them from the model.';
 
         return [
-            new CallArgument(
-                'responseHeaders',
-                calls: [
+            new EveryArgument(
+                [
                     ...self::headers,
                     ResponseFactory::class => self::factory,
                     ResponseFacade::class => self::factory,
@@ -105,19 +104,20 @@ final readonly class Responses implements Preset
                     Response::class => ['__construct' => 2],
                 ],
                 must: new BeWrittenAs(self::notWritten),
-                message: $message,
-                parameters: ['headers'],
+                instead: $instead,
+                name: 'responseHeaders',
                 in: $this->in,
-                identifier: 'respondWithModel',
                 mayMatchNothing: $this->mayMatchNothing,
+                parameters: ['headers'],
+                identifier: 'respondWithModel',
             ),
             new ForbiddenCall(
-                'addedHeaders',
-                calls: [ResponseTrait::class => ['header', 'withHeaders']],
-                message: $message,
+                [ResponseTrait::class => ['header', 'withHeaders']],
+                instead: $instead,
+                name: 'addedHeaders',
                 in: $this->in,
-                identifier: 'respondWithModel',
                 mayMatchNothing: $this->mayMatchNothing,
+                identifier: 'respondWithModel',
             ),
         ];
     }

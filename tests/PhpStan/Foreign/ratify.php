@@ -13,7 +13,7 @@ return new Ratify(
     root: __DIR__,
     define: [
         // Only our rules, and what stops them.
-        new PhpStan(level: 0, paths: ['src'], identifierPrefix: 'shop'),
+        new PhpStan(paths: ['src'], level: 0, identifierPrefix: 'shop'),
         ...array_merge([], ...array_map(fn (mixed $given): array => is_array($given) ? $given : [$given], $plugins)),
     ],
     namespaces: ['Acme\Shop' => 'src'],

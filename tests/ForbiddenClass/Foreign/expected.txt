@@ -1,0 +1,2 @@
+Domain/UseCases/ForbiddenClass.php:5 shop.noLogging
+Domain/UseCases/ForbiddenClass.php:11 shop.noLogging

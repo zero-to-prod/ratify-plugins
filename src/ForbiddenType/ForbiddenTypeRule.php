@@ -29,18 +29,18 @@ final readonly class ForbiddenTypeRule implements NodeCheck
      *
      * @param  list<string>  $types
      * @param  list<string>  $targets  `parameter`, `property`, `return` and `constant`
-     * @param  string|null  $names  a regular expression
+     * @param  string|null  $namesMatching  a regular expression
      *
-     * @throws InvalidArgumentException when `names` is not a regular expression
+     * @throws InvalidArgumentException when `namesMatching` is not a regular expression
      */
     public function __construct(
         private Reflection $Reflection,
         private array $types,
-        private string $message,
+        private string $instead,
         private array $targets,
-        private ?string $names = null,
+        private ?string $namesMatching = null,
     ) {
-        $names === null || Syntax::assertPattern($names, '`names`');
+        $namesMatching === null || Syntax::assertPattern($namesMatching, '`namesMatching`');
     }
 
     public function getNodeType(): string
@@ -58,8 +58,8 @@ final readonly class ForbiddenTypeRule implements NodeCheck
         }
 
         return array_map(
-            fn (string $name): Finding => new Finding($Node->getStartLine(), "$name is declared as $type. $this->message"),
-            array_values(array_filter($names, fn (string $name): bool => $this->names === null || preg_match($this->names, $name) === 1)),
+            fn (string $name): Finding => new Finding($Node->getStartLine(), "$name is declared as $type. $this->instead"),
+            array_values(array_filter($names, fn (string $name): bool => $this->namesMatching === null || preg_match($this->namesMatching, $name) === 1)),
         );
     }
 

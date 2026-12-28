@@ -5,12 +5,12 @@ use Zerotoprod\RatifyPlugins\Laravel\Calls;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 
-// The recipe for the views. Its rules are run over the fixtures of ForbiddenCode.
+// The recipe for the views. Its rules are run over the fixtures of ForbiddenClass.
 
 it('fails for a view that reads configuration', function (string $view, bool $passes) {
     $results = PlantedProject::results(
         ['views/planted.blade.php' => $view],
-        [new PestArch, new ForbiddenText('configInViews', in: ['views'], pattern: Calls::configInText, message: 'Inject it.')],
+        [new PestArch, new ForbiddenText(Calls::configInText, 'Inject it.', 'configInViews', ['views'])],
     );
 
     expect($results)->toMatchArray(['configInViews' => $passes]);

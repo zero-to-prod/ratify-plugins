@@ -78,7 +78,7 @@
     "laravel/pint": "^1.30, for the Pint plugin",
     "inertiajs/inertia-laravel": "^3.8, for the lists of what writes to the session through Inertia",
     "zero-to-prod/data-model": "^81.20, for a project that selects its DataModels by the trait",
-    "zero-to-prod/db-model": "^1.2, for enums of columns, which the Laravel ColumnString plugin reads. It needs PHP 8.5"
+    "zero-to-prod/db-model": "^1.2, for enums of columns, which the Laravel ForbiddenColumnString plugin reads. It needs PHP 8.5"
   },
   "conflict": {
     "illuminate/database": "<13.17",

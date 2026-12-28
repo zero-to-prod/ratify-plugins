@@ -39,7 +39,7 @@ it('refuses a property that the attribute does not have', function () {
 it('refuses what would report nothing', function (Closure $build, string $message) {
     expect($build)->toThrow(InvalidArgumentException::class, $message);
 })->with([
-    'no builders' => [fn () => new KnownKeys('one', new UsingTrait(DataModel::class), builders: []), 'one has no builders.'],
-    'an attribute without its property' => [fn () => new KnownKeys('one', new UsingTrait(DataModel::class), attribute: Describe::class), 'one has an attribute, and no attributeProperty.'],
-    'no keys at all' => [fn () => new KnownKeys('one', new UsingTrait(DataModel::class), orPropertyName: false), 'one has no attribute'],
+    'no builders' => [fn () => new KnownKeys(new UsingTrait(DataModel::class), name: 'one', builders: []), 'one has no builders.'],
+    'an attribute without its property' => [fn () => new KnownKeys(new UsingTrait(DataModel::class), name: 'one', attribute: Describe::class), 'one has an attribute, and no attributeProperty.'],
+    'no keys at all' => [fn () => new KnownKeys(new UsingTrait(DataModel::class), name: 'one', orPropertyName: false), 'one has no attribute'],
 ]);

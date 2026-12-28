@@ -10,18 +10,18 @@ use Zerotoprod\Ratify\Ratify;
 final readonly class ForbiddenText implements ArchTest
 {
     /**
+     * @param  string  $matching  a regular expression
+     * @param  string  $instead  what to do instead
      * @param  string  $name  what an exemption calls it
      * @param  list<string>  $in  the folders, from the root
-     * @param  string  $pattern  a regular expression
-     * @param  string  $message  what to do instead
      * @param  string  $files  the names of the files, as a glob
      *
-     * @throws InvalidArgumentException when there is no folder, or the pattern is not one, which would match nothing
+     * @throws InvalidArgumentException when there is no folder, or the matching is not a regular expression, which would match nothing
      */
-    public function __construct(public string $name, public array $in, public string $pattern, public string $message, public string $files = '*.php')
+    public function __construct(public string $matching, public string $instead, public string $name, public array $in, public string $files = '*.php')
     {
         $in !== [] || throw new InvalidArgumentException("$name has no folder.");
-        @preg_match($pattern, '') !== false || throw new InvalidArgumentException("$name has $pattern as its pattern, which is not a regular expression.");
+        @preg_match($matching, '') !== false || throw new InvalidArgumentException("$name has $matching as its matching, which is not a regular expression.");
     }
 
     public function key(): string
@@ -32,7 +32,7 @@ final readonly class ForbiddenText implements ArchTest
     public function register(Ratify $Ratify): void
     {
         $folders = array_map(fn (string $folder): string => "$Ratify->root/$folder", $this->in);
-        [$pattern, $message, $names] = [$this->pattern, $this->message, $this->files];
+        [$pattern, $message, $names] = [$this->matching, $this->instead, $this->files];
         $ignored = $Ratify->tool(PestArch::class)->offPaths($Ratify, $this->name);
 
         test("$this->name: ".implode(' and ', $this->in).' has none of the text', function () use ($folders, $pattern, $message, $names, $ignored): void {

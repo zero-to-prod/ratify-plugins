@@ -21,18 +21,18 @@ use Zerotoprod\Ratify\Selectors\Named;
 use Zerotoprod\Ratify\Selectors\Not;
 use Zerotoprod\Ratify\Selectors\UsingTrait;
 use Zerotoprod\RatifyPlugins\AllowedType\AllowedType;
-use Zerotoprod\RatifyPlugins\CallArgument\BeFrom;
-use Zerotoprod\RatifyPlugins\CallArgument\BeOfType;
-use Zerotoprod\RatifyPlugins\CallArgument\BeResultOf;
-use Zerotoprod\RatifyPlugins\CallArgument\BeWrittenAs;
-use Zerotoprod\RatifyPlugins\CallArgument\CallArgument;
-use Zerotoprod\RatifyPlugins\CallArgument\CallArgumentRule;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeFrom;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeOfType;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeResultOf;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeWrittenAs;
+use Zerotoprod\RatifyPlugins\EveryArgument\EveryArgument;
+use Zerotoprod\RatifyPlugins\EveryArgument\EveryArgumentRule;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCallRule;
-use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
+use Zerotoprod\RatifyPlugins\ForbiddenComment\ForbiddenComment;
+use Zerotoprod\RatifyPlugins\ForbiddenDecision\ForbiddenDecision;
 use Zerotoprod\RatifyPlugins\ForbiddenOperation\ForbiddenOperation;
 use Zerotoprod\RatifyPlugins\ForbiddenType\ForbiddenType;
-use Zerotoprod\RatifyPlugins\InlineDecision\InlineDecision;
 use Zerotoprod\RatifyPlugins\KnownKeys\KnownKeys;
 use Zerotoprod\RatifyPlugins\Laravel\LoadedRelation\LoadedRelation;
 use Zerotoprod\RatifyPlugins\Laravel\Responses\Responses;
@@ -140,19 +140,19 @@ it('refuses calls that would match nothing', function (array $calls, string $mes
 ]);
 
 it('refuses a position that is none', function () {
-    $this->useRule(new CallArgumentRule(FixtureRuleTestCase::createReflectionProvider(), places(), ['take' => 'first'], [new BeOfType(['int'])], 'No.'));
+    $this->useRule(new EveryArgumentRule(FixtureRuleTestCase::createReflectionProvider(), places(), ['take' => 'first'], [new BeOfType(['int'])], 'No.'));
     $this->gatherAnalyserErrors([__DIR__.'/Fixtures/results.php']);
 })->throws(InvalidArgumentException::class, "`calls` has 'first' where a position is");
 
 it('takes what one of some calls returns', function () {
     $this->assertReportsMarkedLines(
-        new CallArgumentRule(FixtureRuleTestCase::createReflectionProvider(), places(), ['take' => 0], [new BeResultOf(['random_int'])], 'No.', ['value']),
+        new EveryArgumentRule(FixtureRuleTestCase::createReflectionProvider(), places(), ['take' => 0], [new BeResultOf(['random_int'])], 'No.', ['value']),
         __DIR__.'/Fixtures/results.php',
     );
 });
 
 it('looks for what an argument names when the rule is made', function (Closure $build, string $message) {
-    expect(fn () => new CallArgumentRule(FixtureRuleTestCase::createReflectionProvider(), places(), ['take' => 0], [$build()], 'No.'))
+    expect(fn () => new EveryArgumentRule(FixtureRuleTestCase::createReflectionProvider(), places(), ['take' => 0], [$build()], 'No.'))
         ->toThrow(InvalidArgumentException::class, $message);
 })->with([
     // @phpstan-ignore argument.type
@@ -169,12 +169,12 @@ it('refuses an argument that nothing could be', function (Closure $build, string
     'what is no node' => [fn () => new BeWrittenAs(['Array_']), 'BeWrittenAs names Array_, which is not a node.'],
     'no type' => [fn () => new BeOfType([]), 'BeOfType has no type'],
     'what is no type' => [fn () => new BeOfType(['array']), 'array is not a built-in type.'],
-    'nothing to be' => [fn () => new CallArgument('one', ['take' => 0], [], 'No.'), 'one has nothing that its argument must be.'],
-    'no type of a method' => [fn () => new AllowedType('one', [], null, 'No.'), 'one allows no type.'],
-    'no target' => [fn () => new AllowedType('one', ['bool'], null, 'No.', targets: []), 'The targets of one are'],
-    'no method' => [fn () => new AllowedType('one', ['bool'], null, 'No.', methods: []), 'one checks no method.'],
-    'only methods that are left out' => [fn () => new AllowedType('one', ['bool'], null, 'No.', methods: ['!__construct']), 'one checks no method.'],
-    'no forbidden type' => [fn () => new ForbiddenType('one', [], 'No.'), 'one forbids no type.'],
+    'nothing to be' => [fn () => new EveryArgument(['take' => 0], [], 'No.', 'one'), 'one has nothing that its argument must be.'],
+    'no type of a method' => [fn () => new AllowedType([], 'No.', 'one'), 'one allows no type.'],
+    'no target' => [fn () => new AllowedType(['bool'], 'No.', 'one', targets: []), 'The targets of one are'],
+    'no method' => [fn () => new AllowedType(['bool'], 'No.', 'one', methods: []), 'one checks no method.'],
+    'only methods that are left out' => [fn () => new AllowedType(['bool'], 'No.', 'one', methods: ['!__construct']), 'one checks no method.'],
+    'no forbidden type' => [fn () => new ForbiddenType([], 'No.', 'one'), 'one forbids no type.'],
 ]);
 
 it('shows what an argument must be in the definition', function () {
@@ -223,18 +223,18 @@ it('refuses a rule that has no call', function (Closure $build) {
     expect($build)->toThrow(InvalidArgumentException::class, 'The `calls` of one have no call');
 })->with([
     // @phpstan-ignore argument.type
-    'a call' => [fn () => new ForbiddenCall('one', [], 'No.')],
-    'one that only takes calls out' => [fn () => new ForbiddenCall('one', [Countable::class => ['!count']], 'No.')],
+    'a call' => [fn () => new ForbiddenCall([], 'No.', 'one')],
+    'one that only takes calls out' => [fn () => new ForbiddenCall([Countable::class => ['!count']], 'No.', 'one')],
     // @phpstan-ignore argument.type
-    'an argument' => [fn () => new CallArgument('one', [], new BeOfType(['int']), 'No.')],
+    'an argument' => [fn () => new EveryArgument([], new BeOfType(['int']), 'No.', 'one')],
     // @phpstan-ignore argument.type
-    'one call' => [fn () => new OneCall('one', [], ['Acme'], 'No.')],
+    'one call' => [fn () => new OneCall([], 'No.', 'one', ['Acme'])],
 ]);
 
 it('has ratify look for the places among what is impure', function () {
-    $Pure = new Pure(new In('Acme\Fixture\Values'), impure: ['time', 'Acme\Fixture\Gone' => ['run'], 'Acme\Fixture\Later' => ['run']], mayMatchNothing: ['Acme\Fixture\Later']);
+    $Pure = new Pure(new In('Acme\Fixture\Values'), mustNotUse: ['time', 'Acme\Fixture\Gone' => ['run'], 'Acme\Fixture\Later' => ['run']], mayMatchNothing: ['Acme\Fixture\Later']);
 
-    expect(array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->places(), broughtBy([new PhpStan(9, ['app']), $Pure])->all(PhpStanRule::class)))->toBe([['Acme\Fixture\Gone']]);
+    expect(array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->places(), broughtBy([new PhpStan(['app'], 9), $Pure])->all(PhpStanRule::class)))->toBe([['Acme\Fixture\Gone']]);
 });
 
 it('matches no class that is not there', function () {
@@ -254,7 +254,7 @@ it('leaves a selected name of the project to ratify', function () {
 });
 
 it('passes on what may match nothing', function (Closure $preset) {
-    $rules = broughtBy([new PhpStan(9, ['app']), $preset()])->all(PhpStanRule::class);
+    $rules = broughtBy([new PhpStan(['app'], 9), $preset()])->all(PhpStanRule::class);
 
     expect($rules)->not->toBeEmpty()
         ->and(array_merge(...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->places(), $rules)))->not->toContain('Acme\Fixture\Later');
@@ -262,12 +262,12 @@ it('passes on what may match nothing', function (Closure $preset) {
     $in = ['Acme\Fixture\Later'];
 
     return [
-        [fn () => new AllowedType('one', ['bool'], null, 'No.', in: $in, mayMatchNothing: $in)],
-        [fn () => new ForbiddenCode('one', 'No.', comments: '/x/', in: $in, mayMatchNothing: $in)],
-        [fn () => new ForbiddenOperation('one', '/a/', ['+'], 'No.', in: $in, mayMatchNothing: $in)],
-        [fn () => new ForbiddenType('one', ['string'], 'No.', in: $in, mayMatchNothing: $in)],
-        [fn () => new InlineDecision($in, mayMatchNothing: $in)],
-        [fn () => new KnownKeys('one', new In('Acme\Fixture'), in: $in, mayMatchNothing: $in)],
+        [fn () => new AllowedType(['bool'], 'No.', 'one', in: $in, mayMatchNothing: $in)],
+        [fn () => new ForbiddenComment('/x/', 'No.', 'one', in: $in, mayMatchNothing: $in)],
+        [fn () => new ForbiddenOperation(['+'], '/a/', 'No.', 'one', in: $in, mayMatchNothing: $in)],
+        [fn () => new ForbiddenType(['string'], 'No.', 'one', in: $in, mayMatchNothing: $in)],
+        [fn () => new ForbiddenDecision($in, mayMatchNothing: $in)],
+        [fn () => new KnownKeys(new In('Acme\Fixture'), name: 'one', in: $in, mayMatchNothing: $in)],
         [fn () => new LoadedRelation(in: $in, mayMatchNothing: $in)],
         [fn () => new Responses($in, ['Acme'], mayMatchNothing: $in)],
     ];

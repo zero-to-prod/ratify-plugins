@@ -12,13 +12,13 @@ $queries = [ForeignLayer::databaseRead, ForeignLayer::databaseWrite, 'Acme\Shop\
 $in = [ForeignLayer::app];
 
 return [
-    new ForbiddenCall('query', calls: Laravel::database, message: 'Ask a query.', in: $in, except: $queries),
-    new ForbiddenCall('transaction', calls: ['Illuminate\Database\ConnectionInterface' => ['transaction']], message: 'Use a transaction class.', in: $in, except: [ForeignLayer::transactions, ...$queries]),
-    new ForbiddenCall('http', calls: [...Laravel::http, 'Acme\Shop\Gateways\<Region>\<System>\<System>Gateway' => ['*', '__construct']], message: 'Send a call.', in: $in, except: [ForeignLayer::integrations]),
-    new ForbiddenCall('outside', calls: [
+    new ForbiddenCall(Laravel::database, instead: 'Ask a query.', name: 'query', in: $in, except: $queries),
+    new ForbiddenCall(['Illuminate\Database\ConnectionInterface' => ['transaction']], instead: 'Use a transaction class.', name: 'transaction', in: $in, except: [ForeignLayer::transactions, ...$queries]),
+    new ForbiddenCall([...Laravel::http, 'Acme\Shop\Gateways\<Region>\<System>\<System>Gateway' => ['*', '__construct']], instead: 'Send a call.', name: 'http', in: $in, except: [ForeignLayer::integrations]),
+    new ForbiddenCall([
         ...Calls::files, ...Calls::processes, 'readline',
         ...Laravel::filesystem, ...Laravel::queue, ...Laravel::redis, ...Laravel::mail, ...Laravel::events,
         Printer::class => ['*', '!choose'],
-    ], message: 'Do it in an action.', in: $in, except: [ForeignLayer::actions, ...$queries]),
+    ], instead: 'Do it in an action.', name: 'outside', in: $in, except: [ForeignLayer::actions, ...$queries]),
     new LoadedRelation(in: $in, except: $queries),
 ];

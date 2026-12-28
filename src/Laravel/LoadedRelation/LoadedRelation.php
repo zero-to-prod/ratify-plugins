@@ -10,15 +10,29 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 final readonly class LoadedRelation implements Preset
 {
     /**
+     * @param  string|null  $instead  what to do instead
+     * @param  string|null  $name  what an exemption calls it, as `LoadedRelationRule:name`, and its identifier
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
      * @param  list<BackedEnum|string>  $except  places it is not about, such as those of the queries
-     * @param  string|null  $tip  what to do instead
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
      */
-    public function __construct(private ?array $in = null, private array $except = [], private ?string $tip = null, private array $mayMatchNothing = []) {}
+    public function __construct(
+        private ?string $instead = null,
+        private ?string $name = null,
+        private ?array $in = null,
+        private array $except = [],
+        private array $mayMatchNothing = [],
+    ) {}
 
     public function define(): array
     {
-        return [new PhpStanRule(LoadedRelationRule::class, in: $this->in, except: $this->except, tip: $this->tip, mayMatchNothing: $this->mayMatchNothing)];
+        return [new PhpStanRule(
+            LoadedRelationRule::class,
+            name: $this->name,
+            in: $this->in,
+            except: $this->except,
+            mayMatchNothing: $this->mayMatchNothing,
+            tip: $this->instead,
+        )];
     }
 }

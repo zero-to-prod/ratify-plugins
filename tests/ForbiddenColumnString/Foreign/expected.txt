@@ -1,0 +1,1 @@
+Persistence/Queries/ForbiddenColumnStringRule.php:17 shop.forbiddenColumnString

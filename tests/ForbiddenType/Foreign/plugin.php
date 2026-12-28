@@ -1,11 +1,11 @@
 <?php
 
 use Illuminate\Database\Eloquent\Model;
-use Zerotoprod\RatifyPlugins\ForbiddenType\ForbiddenType;
 use Tests\PhpStan\Foreign\ForeignLayer;
+use Zerotoprod\RatifyPlugins\ForbiddenType\ForbiddenType;
 
 return [
-    new ForbiddenType('price', types: ['int', 'float'], message: 'Take money.', names: '/price$/i', in: [ForeignLayer::app], except: [ForeignLayer::values]),
-    new ForbiddenType('modelParameter', types: [Model::class], message: 'Take its key.', targets: ['parameter'], in: [ForeignLayer::app], except: ['Acme\Shop\Domain\Observers']),
-    new ForbiddenType('modelReturnType', types: [Model::class], message: 'Return its record.', targets: ['return'], in: [ForeignLayer::app], except: ['Acme\Shop\Persistence\Exports']),
+    new ForbiddenType(['int', 'float'], instead: 'Take money.', name: 'price', in: [ForeignLayer::app], except: [ForeignLayer::values], namesMatching: '/price$/i'),
+    new ForbiddenType([Model::class], instead: 'Take its key.', name: 'modelParameter', in: [ForeignLayer::app], except: ['Acme\Shop\Domain\Observers'], targets: ['parameter']),
+    new ForbiddenType([Model::class], instead: 'Return its record.', name: 'modelReturnType', in: [ForeignLayer::app], except: ['Acme\Shop\Persistence\Exports'], targets: ['return']),
 ];

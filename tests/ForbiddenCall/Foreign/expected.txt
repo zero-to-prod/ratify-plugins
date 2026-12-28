@@ -1,2 +1,3 @@
+Domain/UseCases/NoConfig.php:9 shop.config
 Presentation/Endpoints/ForbiddenCallRule.php:12 shop.input
 Presentation/Endpoints/ForbiddenCallRule.php:13 shop.cookie

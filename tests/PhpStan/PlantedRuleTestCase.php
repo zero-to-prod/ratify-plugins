@@ -22,12 +22,12 @@ class PlantedRuleTestCase extends BoundaryRuleTestCase
             dirname(__DIR__, 2),
             [
                 new Exempt('tests/PhpStan/Fixtures/Off', from: PlantedRule::class.':trim', because: 'A test.'),
-                new PhpStan(level: 0, paths: ['tests/PhpStan/Fixtures']),
+                new PhpStan(paths: ['tests/PhpStan/Fixtures'], level: 0),
                 // Neon gives `@` and `%` a meaning of their own.
                 ...array_map(fn (string $name): PhpStanRule => new PhpStanRule(
                     PlantedRule::class,
                     ['message' => '@100% <Name>::class', 'layers' => [Layer::rules, Layer::values, OtherLayer::rules], 'name' => $name],
-                    entry: $name,
+                    name: $name,
                     identifier: 'planted',
                     tip: 'Do not.',
                 ), ['strlen', 'trim']),

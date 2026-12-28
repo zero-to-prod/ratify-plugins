@@ -13,7 +13,7 @@ use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\OfKind;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
-use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
+use Zerotoprod\RatifyPlugins\ForbiddenSyntax\ForbiddenSyntax;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\Pint\Pint;
@@ -29,13 +29,13 @@ return new Ratify(
         new CodeLivesIn(['Zerotoprod\RatifyPlugins', 'Zerotoprod\RatifyPlugins\<Plugin>', 'Zerotoprod\RatifyPlugins\Laravel\<Plugin>'], includingSubfolders: false),
         new EveryClass(new AllOf(new In(Layer::app), new OfKind(Kind::Class_)), must: new BeFinal, because: 'A plugin is configured, and not extended.', name: 'finalClasses'),
         new PestArch,
-        new PhpStan(level: 9, paths: ['src', 'tests', 'ratify.php']),
+        new PhpStan(['src', 'tests', 'ratify.php'], level: 9),
         new Rector(paths: ['src', 'tests']),
-        new Pint(preset: 'laravel'),
+        new Pint('laravel'),
         new PintRule('method_argument_space', ['on_multiline' => 'ensure_fully_multiline', 'attribute_placement' => 'same_line']),
         // Nothing is left from debugging.
-        new ForbiddenCall('debugging', calls: ['dd', 'ddd', 'dump', 'ray', 'var_dump'], message: 'Remove it.'),
-        new ForbiddenCode('exit', message: 'Throw instead.', nodes: [Exit_::class]),
+        new ForbiddenCall(['dd', 'ddd', 'dump', 'ray', 'var_dump'], instead: 'Remove it.', name: 'debugging'),
+        new ForbiddenSyntax([Exit_::class], instead: 'Throw instead.', name: 'exit'),
         new RectorRule(RemoveFuncCallRector::class, ['dd', 'dump', 'ray', 'var_dump']),
         new RectorSet(PestSetList::CODING_STYLE),
     ],

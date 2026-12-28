@@ -26,13 +26,14 @@ final readonly class PhpStan implements LooksAt, OwnsRules
 {
     /**
      * @param  list<string>  $paths  from the root
-     * @param  list<string>  $excludePaths  from the root, besides what is planted
+     * @param  int  $level  the level of PHPStan
+     * @param  list<string>  $skipping  from the root, besides what is planted
      * @param  string  $identifierPrefix  what the identifiers of our rules begin with
      */
     public function __construct(
-        private int $level,
         private array $paths,
-        private array $excludePaths = [],
+        private int $level,
+        private array $skipping = [],
         private string $identifierPrefix = 'app',
     ) {}
 
@@ -43,13 +44,13 @@ final readonly class PhpStan implements LooksAt, OwnsRules
 
     public function looksAt(string $path): bool
     {
-        return new Paths($this->paths, $this->excludePaths)->contains($path);
+        return new Paths($this->paths, $this->skipping)->contains($path);
     }
 
     public function settings(Ratify $Ratify): array
     {
         return [
-            'level' => $this->level, 'paths' => $this->paths, 'excludePaths' => new Exclusion($this->excludePaths),
+            'level' => $this->level, 'paths' => $this->paths, 'skipping' => new Exclusion($this->skipping),
             'identifierPrefix' => $this->identifierPrefix,
         ];
     }
@@ -59,7 +60,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         return [PhpStanRule::class, PhpStanService::class];
     }
 
-    /** A rule that is on, one of its entries as `Rule:entry`, or an identifier of PHPStan's own. */
+    /** A rule that is on, one of its names as `Rule:name`, or an identifier of PHPStan's own. */
     public function owns(string $rule, Ratify $Ratify): bool
     {
         // Those that begin with `arch.` are PestArch's, and what a Rule of the definition is named is its own.
@@ -103,7 +104,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
             'parameters' => [
                 'level' => $this->level,
                 'paths' => array_map($absolute, $this->paths),
-                'excludePaths' => array_map($absolute, [...$planted, ...$this->excludePaths]),
+                'excludePaths' => array_map($absolute, [...$planted, ...$this->skipping]),
                 'ignoreErrors' => $exemptions ? $this->ignoreErrors($Ratify) : [],
             ],
             'services' => [...$this->shared($Ratify), ...$this->rules($Ratify, $exemptions)],
@@ -128,8 +129,8 @@ final readonly class PhpStan implements LooksAt, OwnsRules
             $services["check$index"] = ['class' => $PhpStanRule->class, 'arguments' => $options];
             $placed = self::service(PlacedRule::class, [
                 'in' => $PhpStanRule->in,
-                'except' => [...$PhpStanRule->except, ...$exempt[$PhpStanRule->class] ?? [], ...$PhpStanRule->entry === null ? [] : $exempt[$PhpStanRule->key()] ?? []],
-                'identifier' => $PhpStanRule->identifier ?? $PhpStanRule->entry ?? lcfirst((string) preg_replace('/Rule$/', '', self::basename($PhpStanRule->class))),
+                'except' => [...$PhpStanRule->except, ...$exempt[$PhpStanRule->class] ?? [], ...$PhpStanRule->name === null ? [] : $exempt[$PhpStanRule->key()] ?? []],
+                'identifier' => $PhpStanRule->identifier ?? $PhpStanRule->name ?? lcfirst((string) preg_replace('/Rule$/', '', self::basename($PhpStanRule->class))),
                 'prefix' => $this->identifierPrefix,
                 'tip' => $PhpStanRule->tip,
             ]);

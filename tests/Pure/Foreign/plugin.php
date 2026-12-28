@@ -11,9 +11,9 @@ use Zerotoprod\RatifyPlugins\Laravel\Calls as Laravel;
 use Zerotoprod\RatifyPlugins\Pure\Pure;
 
 return new Pure(
-    of: new AnyOf(new Extending(Record::class), new Named(Record::class), new In(ForeignLayer::values, ForeignLayer::validators)),
-    pure: [...Pure::pure, ...Laravel::pure, Clock::class],
-    // Merged, as both have methods of any class.
-    impure: array_merge_recursive(Pure::impure, ['gethostname', '*' => ['print']]),
+    new AnyOf(new Extending(Record::class), new Named(Record::class), new In(ForeignLayer::values, ForeignLayer::validators)),
     except: [Record::class],
+    mayUse: [...Pure::pure, ...Laravel::pure, Clock::class],
+    // Merged, as both have methods of any class.
+    mustNotUse: array_merge_recursive(Pure::impure, ['gethostname', '*' => ['print']]),
 );

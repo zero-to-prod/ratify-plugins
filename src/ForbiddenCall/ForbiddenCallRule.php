@@ -34,7 +34,7 @@ final readonly class ForbiddenCallRule implements NodeCheck
         ReflectionProvider $ReflectionProvider,
         Places $Places,
         array $calls,
-        private string $message,
+        private string $instead,
         private int $minArguments = 0,
         array $mayMatchNothing = [],
     ) {
@@ -56,7 +56,7 @@ final readonly class ForbiddenCallRule implements NodeCheck
             return [];
         }
 
-        return [new Finding($Node->getStartLine(), "$Matched->called is not called here. $this->message")];
+        return [new Finding($Node->getStartLine(), "$Matched->called is not called here. $this->instead")];
     }
 
     private function reported(Call $Call): ?Matched

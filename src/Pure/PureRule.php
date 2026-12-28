@@ -28,13 +28,13 @@ use Zerotoprod\RatifyPlugins\PhpStan\Reflection;
  */
 final readonly class PureRule implements NodeCheck
 {
-    private CallList $impure;
+    private CallList $mustNotUse;
 
     /**
      * @internal
      *
-     * @param  list<string>  $pure  classes, places and functions
-     * @param  array<int|string, mixed>  $impure  as CallList takes them
+     * @param  list<string>  $mayUse  classes, places and functions
+     * @param  array<int|string, mixed>  $mustNotUse  as CallList takes them
      * @param  list<string>  $mayMatchNothing
      */
     public function __construct(
@@ -42,12 +42,12 @@ final readonly class PureRule implements NodeCheck
         private Reflection $Reflection,
         private Places $Places,
         private ClassMatcher $of,
-        private array $pure,
-        array $impure,
+        private array $mayUse,
+        array $mustNotUse,
         array $mayMatchNothing = [],
     ) {
-        $this->impure = new CallList($Places, $impure);
-        $this->impure->assertExist($ReflectionProvider, $mayMatchNothing);
+        $this->mustNotUse = new CallList($Places, $mustNotUse);
+        $this->mustNotUse->assertExist($ReflectionProvider, $mayMatchNothing);
     }
 
     public function getNodeType(): string
@@ -77,7 +77,7 @@ final readonly class PureRule implements NodeCheck
         foreach ($Call?->classes() ?? [] as $class) {
             $isNew = $Call->Node instanceof New_;
 
-            if ($this->readsClock($Call, $class, $Scope) || ! $this->allows($class) || $this->impure->match($Call) !== null) {
+            if ($this->readsClock($Call, $class, $Scope) || ! $this->allows($class) || $this->mustNotUse->match($Call) !== null) {
                 return $isNew ? "new $class" : "$class::".($Call->name ?? CallList::dynamic).'()';
             }
         }
@@ -106,7 +106,7 @@ final readonly class PureRule implements NodeCheck
         $Function = $this->ReflectionProvider->getFunction($FuncCall->name, $Scope);
         $function = strtolower($Function->getName());
         // One of PHP's is pure unless it is listed, and any other only when it is.
-        $isPure = $this->impure->match($Call) === null && ($Function->isBuiltin() || in_array($function, array_map(strtolower(...), $this->pure), true));
+        $isPure = $this->mustNotUse->match($Call) === null && ($Function->isBuiltin() || in_array($function, array_map(strtolower(...), $this->mayUse), true));
 
         return $isPure ? null : "$function()";
     }
@@ -119,7 +119,7 @@ final readonly class PureRule implements NodeCheck
 
         return $this->ReflectionProvider->getClass($class)->isEnum()
             || $this->of->matches($class)
-            || array_any($this->pure, fn (string $pure): bool => $this->ReflectionProvider->hasClass($pure)
+            || array_any($this->mayUse, fn (string $pure): bool => $this->ReflectionProvider->hasClass($pure)
                 ? $this->Reflection->isA($class, $pure)
                 : str_contains($pure, '\\') && $this->Places->isIn($class, $pure));
     }

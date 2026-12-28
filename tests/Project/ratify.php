@@ -15,7 +15,7 @@ return new Ratify(
     define: [
         new PestArch,
         // Only our rules, and what stops them.
-        new PhpStan(level: 0, paths: ['app', 'routes']),
+        new PhpStan(paths: ['app', 'routes'], level: 0),
         // What checks the parameters that the recipe of raw input asks for. No test runs it here.
         new Rector(paths: ['app']),
         ...Recipes::all(),

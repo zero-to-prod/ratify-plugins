@@ -34,7 +34,7 @@ function placesDefinition(?array $in, string ...$paths): Ratify
 {
     return new Ratify(
         placesRoot(),
-        [new PhpStan(level: 0, paths: $paths === [] ? ['src'] : array_values($paths)), ...$in === null ? [] : [new PhpStanRule(PlantedRule::class, in: $in)]],
+        [new PhpStan(paths: $paths === [] ? ['src'] : array_values($paths), level: 0), ...$in === null ? [] : [new PhpStanRule(PlantedRule::class, in: $in)]],
         ['Acme' => 'src'],
     );
 }
@@ -83,7 +83,7 @@ it('refuses `**`', function (Closure $make, string $message) {
 it('reports a place among the calls of a rule that is not there', function () {
     $Ratify = new Ratify(
         placesRoot(),
-        [new PhpStan(level: 0, paths: ['src']), new ForbiddenCall('one', calls: ['Acme\Gone' => ['send'], 'Acme\Orders' => ['*']], message: 'No.')],
+        [new PhpStan(paths: ['src'], level: 0), new ForbiddenCall(['Acme\Gone' => ['send'], 'Acme\Orders' => ['*']], instead: 'No.', name: 'one')],
         ['Acme' => 'src'],
     );
 

@@ -27,7 +27,7 @@ it('refuses to be without enums', function () {
 })->throws(InvalidArgumentException::class, 'There are no enums');
 
 it('checks no pattern of a request without a method that takes one', function () {
-    $names = fn (Routes $Routes): string => (string) json_encode(broughtBy([new PhpStan(9, ['app']), $Routes])->all(PhpStanRule::class));
+    $names = fn (Routes $Routes): string => (string) json_encode(broughtBy([new PhpStan(['app'], 9), $Routes])->all(PhpStanRule::class));
 
     expect($names(new Routes([Api::class => null], [])))->toContain('Match the request with a pattern')
         ->and($names(new Routes([Api::class => null], [], patterns: [])))->not->toContain('Match the request with a pattern');

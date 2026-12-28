@@ -12,20 +12,20 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 final readonly class OneCall implements Preset
 {
     /**
-     * @param  string  $name  what an exemption calls it, as `OneCallRule:name`, and its identifier
      * @param  non-empty-array<int|string, mixed>  $calls  every way to reach the thing, as CallList takes them
+     * @param  string  $instead  what to do instead
+     * @param  string  $name  what an exemption calls it, as `OneCallRule:name`, and its identifier
      * @param  list<BackedEnum|string>  $in  the folders of the classes, as namespaces, classes or paths
-     * @param  string  $message  what to do
      * @param  list<BackedEnum|string>  $except  places it is not about
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places and class keys that may match nothing
      *
      * @throws InvalidArgumentException when there is no call, which would report nothing
      */
     public function __construct(
-        private string $name,
         private array $calls,
+        private string $instead,
+        private string $name,
         private array $in,
-        private string $message,
         private array $except = [],
         private array $mayMatchNothing = [],
     ) {
@@ -36,10 +36,10 @@ final readonly class OneCall implements Preset
     {
         return [new PhpStanRule(
             OneCallRule::class,
-            ['calls' => $this->calls, 'message' => $this->message, 'mayMatchNothing' => $this->mayMatchNothing],
-            $this->name,
-            $this->in,
-            $this->except,
+            ['calls' => $this->calls, 'instead' => $this->instead, 'mayMatchNothing' => $this->mayMatchNothing],
+            name: $this->name,
+            in: $this->in,
+            except: $this->except,
             mayMatchNothing: $this->mayMatchNothing,
             mustExist: CallList::places($this->calls, $this->mayMatchNothing),
         )];

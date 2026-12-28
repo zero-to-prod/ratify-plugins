@@ -14,11 +14,11 @@ use InvalidArgumentException;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Closure;
 use Zerotoprod\Ratify\Preset;
-use Zerotoprod\RatifyPlugins\CallArgument\BeCaseOf;
-use Zerotoprod\RatifyPlugins\CallArgument\BeClassName;
-use Zerotoprod\RatifyPlugins\CallArgument\BeWrittenAs;
-use Zerotoprod\RatifyPlugins\CallArgument\CallArgument;
-use Zerotoprod\RatifyPlugins\CallArgument\NotBeText;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeCaseOf;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeClassName;
+use Zerotoprod\RatifyPlugins\EveryArgument\BeWrittenAs;
+use Zerotoprod\RatifyPlugins\EveryArgument\EveryArgument;
+use Zerotoprod\RatifyPlugins\EveryArgument\NotBeText;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 use Zerotoprod\RatifyPlugins\Laravel\Calls;
 
@@ -81,49 +81,54 @@ final readonly class Routes implements Preset
         }
 
         return [
-            new ForbiddenCall('routeRegistration', calls: [RouteFacade::class => ['*', ...$verbs, ...$reads]], message: $message, identifier: 'routeRegistration'),
-            new CallArgument(
-                'routeRegistrationPath',
-                calls: [RouteFacade::class => array_fill_keys(Calls::routeVerbs, 0)],
+            new ForbiddenCall(
+                [RouteFacade::class => ['*', ...$verbs, ...$reads]],
+                instead: $message,
+                name: 'routeRegistration',
+                identifier: 'routeRegistration',
+            ),
+            new EveryArgument(
+                [RouteFacade::class => array_fill_keys(Calls::routeVerbs, 0)],
                 must: new BeCaseOf(array_keys($this->enums), whole: true),
-                message: $message,
+                instead: $message,
+                name: 'routeRegistrationPath',
                 parameters: ['uri'],
                 required: true,
                 identifier: 'routeRegistration',
             ),
-            new CallArgument(
-                'routeRegistrationAction',
-                calls: [RouteFacade::class => array_fill_keys(Calls::routeVerbs, 1)],
+            new EveryArgument(
+                [RouteFacade::class => array_fill_keys(Calls::routeVerbs, 1)],
                 must: $action,
-                message: $message,
+                instead: $message,
+                name: 'routeRegistrationAction',
                 parameters: ['action'],
                 required: true,
                 identifier: 'routeRegistration',
             ),
-            new CallArgument(
-                'routePathLiteral',
-                calls: [
+            new EveryArgument(
+                [
                     ...array_fill_keys([Registrar::class, RouteRegistrar::class, Route::class], [...array_fill_keys(Calls::routeVerbs, 0), ...self::registers]),
                     // The verbs of the facade are checked above.
                     RouteFacade::class => self::registers,
                 ],
                 must: new NotBeText($paths),
-                message: "Name the path with a case of $cases.",
+                instead: "Name the path with a case of $cases.",
+                name: 'routePathLiteral',
                 parameters: ['uri', 'prefix'],
             ),
-            new CallArgument(
-                'requestPathLiteral',
-                calls: $testCalls,
+            new EveryArgument(
+                $testCalls,
                 must: new NotBeText(array_filter($this->enums) ?: $this->enums, matching: '~^/~'),
-                message: "Request the path of a case of $cases.",
-                parameters: ['uri'],
+                instead: "Request the path of a case of $cases.",
+                name: 'requestPathLiteral',
                 mayMatchNothing: self::testCases,
+                parameters: ['uri'],
             ),
-            ...$this->patterns === [] ? [] : [new CallArgument(
-                'requestPatternLiteral',
-                calls: array_fill_keys([Request::class, RequestFacade::class], $this->patterns),
+            ...$this->patterns === [] ? [] : [new EveryArgument(
+                array_fill_keys([Request::class, RequestFacade::class], $this->patterns),
                 must: new NotBeText($this->enums),
-                message: "Match the request with a pattern of a case of $cases.",
+                instead: "Match the request with a pattern of a case of $cases.",
+                name: 'requestPatternLiteral',
             )],
         ];
     }

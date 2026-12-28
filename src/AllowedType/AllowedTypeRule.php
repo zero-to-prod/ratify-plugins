@@ -22,24 +22,32 @@ use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
  */
 final readonly class AllowedTypeRule implements NodeCheck
 {
+    /** @var list<string> */
+    private array $builtIn;
+
+    /** @var list<ClassMatcher> */
+    private array $classes;
+
     /**
      * @internal
      *
-     * @param  list<string>  $builtIn
+     * @param  list<string|ClassMatcher>  $types  built-in names, and the matchers of the classes that will do
      * @param  list<string>  $targets  `parameter` and `return`
      * @param  list<string>  $methods
      *
      * @throws InvalidArgumentException when a built-in type is not one
      */
     public function __construct(
-        private array $builtIn,
-        private ?ClassMatcher $classes,
-        private string $message,
+        array $types,
+        private string $instead,
         private array $targets,
         private bool $lists,
         private array $methods,
     ) {
-        foreach ($builtIn as $name) {
+        $this->builtIn = array_values(array_filter($types, is_string(...)));
+        $this->classes = array_values(array_filter($types, fn (mixed $type): bool => $type instanceof ClassMatcher));
+
+        foreach ($this->builtIn as $name) {
             BuiltIn::assert((string) preg_replace('/\[\]$/', '', $name));
         }
     }
@@ -63,12 +71,12 @@ final readonly class AllowedTypeRule implements NodeCheck
 
         foreach (in_array('parameter', $this->targets, true) ? $Variant->getParameters() : [] as $ParameterReflection) {
             if (! $this->isAllowed($ParameterReflection->getType())) {
-                $findings[] = new Finding($Node->getStartLine(), "$method() takes \${$ParameterReflection->getName()}. $this->message");
+                $findings[] = new Finding($Node->getStartLine(), "$method() takes \${$ParameterReflection->getName()}. $this->instead");
             }
         }
 
         if (in_array('return', $this->targets, true) && ! $this->isAllowed($Variant->getReturnType())) {
-            $findings[] = new Finding($Node->getStartLine(), "$method() returns another type. $this->message");
+            $findings[] = new Finding($Node->getStartLine(), "$method() returns another type. $this->instead");
         }
 
         return $findings;
@@ -88,10 +96,11 @@ final readonly class AllowedTypeRule implements NodeCheck
             $Value = TypeCombinator::removeNull($Type->getIterableValueType());
 
             return array_any($this->builtIn, fn (string $name): bool => str_ends_with($name, '[]') && $this->isEach($Value, substr($name, 0, -2)))
-                || ($this->lists && $this->classes?->matchesType($Value) === true);
+                || ($this->lists && array_any($this->classes, fn (ClassMatcher $Matcher): bool => $Matcher->matchesType($Value)));
         }
 
-        return array_any($this->builtIn, fn (string $name): bool => BuiltIn::is($Type, $name)) || $this->classes?->matchesType($Type) === true;
+        return array_any($this->builtIn, fn (string $name): bool => BuiltIn::is($Type, $name))
+            || array_any($this->classes, fn (ClassMatcher $Matcher): bool => $Matcher->matchesType($Type));
     }
 
     private function isEach(Type $Type, string $name): bool

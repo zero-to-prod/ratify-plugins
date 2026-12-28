@@ -33,7 +33,7 @@ class FixtureRuleTestCase extends BoundaryRuleTestCase
         return new Ratify(
             self::root(),
             [
-                new PestArch, new PhpStan(level: 0, paths: ['app', 'routes']), new Rector(paths: ['app']),
+                new PestArch, new PhpStan(paths: ['app', 'routes'], level: 0), new Rector(paths: ['app']),
                 ...self::$defined ?: (self::$recipes === [] ? Recipes::all() : Recipes::of(...self::$recipes)),
             ],
             ['Acme\Fixture' => 'app'],

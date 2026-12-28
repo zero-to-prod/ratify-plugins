@@ -50,7 +50,7 @@ final class OneCallRule implements NodeCheck
         ReflectionProvider $ReflectionProvider,
         Places $Places,
         array $calls,
-        private readonly string $message,
+        private readonly string $instead,
         array $mayMatchNothing = [],
     ) {
         $this->CallList = new CallList($Places, $calls);
@@ -118,7 +118,7 @@ final class OneCallRule implements NodeCheck
         }
 
         $Class = $ClassMethodsNode->getClass();
-        $findings = count($calls) === 1 ? [] : [new Finding($Class->getStartLine(), "$this->message This makes ".count($calls).'.')];
+        $findings = count($calls) === 1 ? [] : [new Finding($Class->getStartLine(), "$this->instead This makes ".count($calls).'.')];
 
         foreach ($calls as [$in, $Call]) {
             $isRepeated = array_any($repeats, fn (array $repeat): bool => $repeat[0] === $in
@@ -126,7 +126,7 @@ final class OneCallRule implements NodeCheck
 
             if ($isRepeated) {
                 // The line of a trait's is of another file, so that is said of the class.
-                $findings[] = new Finding(($in === $file ? $Call : $Class)->getStartLine(), "$this->message This call is in a loop, closure or constructor.");
+                $findings[] = new Finding(($in === $file ? $Call : $Class)->getStartLine(), "$this->instead This call is in a loop, closure or constructor.");
             }
         }
 

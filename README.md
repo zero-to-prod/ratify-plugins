@@ -39,6 +39,7 @@
     - [Public API](#public-api)
 - [Upgrading](#upgrading)
     - [Clearing Caches](#clearing-caches)
+    - [Upgrading From 4.x](#upgrading-from-4x)
     - [Upgrading From 3.x](#upgrading-from-3x)
     - [Upgrading From 2.x](#upgrading-from-2x)
     - [Upgrading From 1.x](#upgrading-from-1x)
@@ -100,8 +101,8 @@ To get started, create a `ratify.php` file in the root directory of your project
 use App\Layer;
 use Zerotoprod\Ratify\CodeLivesIn;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\RatifyPlugins\ForbiddenCode\ForbiddenCode;
-use Zerotoprod\RatifyPlugins\InlineDecision\InlineDecision;
+use Zerotoprod\RatifyPlugins\ForbiddenComment\ForbiddenComment;
+use Zerotoprod\RatifyPlugins\ForbiddenDecision\ForbiddenDecision;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\Pint\Pint;
@@ -112,11 +113,11 @@ return new Ratify(
     define: [
         new CodeLivesIn(Layer::app),
         new PestArch,
-        new PhpStan(level: 9, paths: ['app', 'tests']),
+        new PhpStan(['app', 'tests'], level: 9),
         new Rector(paths: ['app', 'tests']),
-        new Pint(preset: 'laravel'),
-        new InlineDecision(in: [Layer::actions, Layer::controllers]),
-        new ForbiddenCode('todo', message: 'Remove the to-do marker.', comments: '/\bTODO\b/'),
+        new Pint('laravel'),
+        new ForbiddenDecision(in: [Layer::actions, Layer::controllers]),
+        new ForbiddenComment('/\bTODO\b/', instead: 'Remove the to-do marker.', name: 'todo'),
     ],
     namespaces: ['App' => 'app'],
 );
@@ -165,7 +166,7 @@ Among the problems are the places that a PHPStan rule is about, both those of it
 The `PhpStan` plugin provides PHPStan with its level, its paths, and the rules of your other plugins:
 
 ```php
-new PhpStan(level: 9, paths: ['app', 'tests']),
+new PhpStan(['app', 'tests'], level: 9),
 ```
 
 Next, create a `phpstan.php` file in the root directory of your project. This file provides your definition to PHPStan:
@@ -197,16 +198,16 @@ Since the level and paths are specified by your definition, you should remove th
 By default, the identifier of each error begins with `app`, such as `app.todo`. You may specify a different prefix using the `identifierPrefix` argument:
 
 ```php
-new PhpStan(level: 9, paths: ['app'], identifierPrefix: 'shop'),
+new PhpStan(['app'], level: 9, identifierPrefix: 'shop'),
 ```
 
 <a name="excluding-paths"></a>
 #### Excluding Paths
 
-If you would like PHPStan to ignore some of your files, you may use the `excludePaths` argument:
+If you would like PHPStan to ignore some of your files, you may use the `skipping` argument:
 
 ```php
-new PhpStan(level: 9, paths: ['app'], excludePaths: ['app/Generated']),
+new PhpStan(['app'], level: 9, skipping: ['app/Generated']),
 ```
 
 <a name="rector"></a>
@@ -281,7 +282,7 @@ PestArch::listFunctions();
 Sometimes you may need to check files that are not read by Pest or PHPStan, such as Blade views, Twig templates, or JavaScript. To accomplish this, you may use the `ForbiddenText` class, which searches the files of some folders for a regular expression. The `files` argument is `*.php` by default:
 
 ```php
-new ForbiddenText('noInlineScripts', in: ['resources/views'], pattern: '/<script>/', message: 'Move the script to a file.'),
+new ForbiddenText('/<script>/', 'Move the script to a file.', 'noInlineScripts', ['resources/views']),
 ```
 
 <a name="pint"></a>
@@ -290,13 +291,13 @@ new ForbiddenText('noInlineScripts', in: ['resources/views'], pattern: '/<script
 Since Pint is only able to read a `pint.json` file, the `Pint` plugin writes this file for you:
 
 ```php
-new Pint(preset: 'laravel'),
+new Pint('laravel'),
 ```
 
-You may use the `exclude` argument to specify any paths that Pint should ignore, and the `PintRule` class to configure one of Pint's rules:
+You may use the `skipping` argument to specify any paths that Pint should ignore, and the `PintRule` class to configure one of Pint's rules:
 
 ```php
-new Pint(preset: 'laravel', exclude: ['app/Generated']),
+new Pint('laravel', skipping: ['app/Generated']),
 
 new PintRule('ordered_imports', ['sort_algorithm' => 'length']),
 ```
@@ -329,7 +330,7 @@ Rector is also able to fix the `BeFinal`, `BeReadonly`, `UseTraits`, and `HaveAt
 Wherever a plugin asks where something is, you may give a namespace, a class, or a path from the root, such as `routes/`. In each of these, `*` is one segment or part of one, and `<Name>` is a segment that must be the same each time it appears. A case of one of your own enums stands for its value, so your [`Layer` enum](#defining-layers) may be used anywhere a place is taken:
 
 ```php
-new ForbiddenType('modelParameter', types: [Model::class], message: 'Take the key.', in: [Layer::actions, 'App\Http\<Area>\Controllers']),
+new ForbiddenType([Model::class], instead: 'Take the key.', name: 'modelParameter', in: [Layer::actions, 'App\Http\<Area>\Controllers']),
 ```
 
 A place that does not exist is [reported](#checking-the-definition), since a rule about it would never report anything. If a place or class may be missing, such as a class of a package that is not installed, you may list it in the `mayMatchNothing` argument.
@@ -380,18 +381,18 @@ The following plugins name no framework. Those that take a name may be registere
 These [calls](#calls) are not made, or not here:
 
 ```php
-new ForbiddenCall('input', calls: [Request::class => ['get']], message: 'Take a request model.'),
+new ForbiddenCall([Request::class => ['get']], instead: 'Take a request model.', name: 'input'),
 
-new ForbiddenCall('cookies', calls: [Request::class => ['cookie']], message: 'Take the visit.', minArguments: 1, except: ['App\Http\Middleware']),
+new ForbiddenCall([Request::class => ['cookie']], instead: 'Take the visit.', name: 'cookies', except: ['App\Http\Middleware'], minArguments: 1),
 ```
 
-<a name="call-argument"></a>
-#### CallArgument
+<a name="every-argument"></a>
+#### EveryArgument
 
 What these calls are given is of a certain kind:
 
 ```php
-new CallArgument('logChannel', calls: [Log::class => ['channel' => 0]], must: new BeCaseOf([LogChannel::class]), message: 'Name the channel with a case of LogChannel.'),
+new EveryArgument([Log::class => ['channel' => 0]], must: new BeCaseOf([LogChannel::class]), instead: 'Name the channel with a case of LogChannel.', name: 'logChannel'),
 ```
 
 The `must` argument accepts one of the following, or a list of which any one will do:
@@ -418,7 +419,7 @@ If you need something else, you may implement the `Argument` interface, or `Chec
 Each class in these places makes one of these calls, once, and not in a loop, closure, or constructor. What is called on the result of such a call belongs to the same operation, so `Order::query()->whereKey($id)->delete()` is one call:
 
 ```php
-new OneCall('cacheQuery', calls: Laravel::cache, in: ['App\Storage\Cache'], message: 'Make one call to the cache.'),
+new OneCall(Laravel::cache, instead: 'Make one call to the cache.', name: 'cacheQuery', in: ['App\Storage\Cache']),
 ```
 
 <a name="pure"></a>
@@ -427,37 +428,53 @@ new OneCall('cacheQuery', calls: Laravel::cache, in: ['App\Storage\Cache'], mess
 The selected classes use only what is known to be pure. Any other class is reported, so a new dependency is noticed:
 
 ```php
-new Pure(of: $pure, pure: [...Pure::pure, ...Laravel::pure, Money::class], except: [DataModel::class]),
+new Pure($pure, except: [DataModel::class], mayUse: [...Pure::pure, ...Laravel::pure, Money::class]),
 ```
 
-The `pure` argument lists the classes, places, and functions of packages that may be used. The `impure` argument lists, as [calls](#calls), what is reported after all, where the key `*` is any class. To add to `Pure::impure`, merge with `array_merge_recursive`. Only one `Pure` may be registered.
+The `mayUse` argument lists the classes, places, and functions of packages that may be used. The `mustNotUse` argument lists, as [calls](#calls), what is reported after all, where the key `*` is any class. To add to `Pure::impure`, merge with `array_merge_recursive`. A `Pure` may be named, so a definition may hold several, each checking its own classes.
 
-<a name="forbidden-code"></a>
-#### ForbiddenCode
+<a name="forbidden-class"></a>
+#### ForbiddenClass
 
-These names, syntax nodes, or comments are not written here:
+These classes and namespaces are not named here:
 
 ```php
-new ForbiddenCode('dbFacade', message: 'Use Eloquent.', classes: ['Illuminate\Support\Facades\DB', 'DB']),
-
-new ForbiddenCode('match', message: 'Name the decision.', nodes: [Match_::class]),
-
-new ForbiddenCode('todo', message: 'Remove the to-do marker.', comments: '/\bTODO\b/'),
-
-new ForbiddenCode('attributeDescription', message: 'Write the description as #[Documentation(\'...\')] on the attribute, not in a docblock.', comments: '/\/\*\*[\s*]*[^@\s*\/]/', of: new HavingAttribute(Attribute::class)),
+new ForbiddenClass(['Illuminate\Support\Facades\DB', 'DB'], instead: 'Use Eloquent.', name: 'dbFacade'),
 ```
 
-`ForbiddenCode::logic` contains the nodes of code that decides, calculates, or defers. The `of` argument takes a selector, and the rule applies in a namespace that declares a class it selects.
+<a name="forbidden-syntax"></a>
+#### ForbiddenSyntax
+
+These syntax nodes are not written here:
+
+```php
+new ForbiddenSyntax([Match_::class], instead: 'Name the decision.', name: 'match'),
+```
+
+`ForbiddenSyntax::logic` contains the nodes of code that decides, calculates, or defers.
+
+<a name="forbidden-comment"></a>
+#### ForbiddenComment
+
+These comments are not written here:
+
+```php
+new ForbiddenComment('/\bTODO\b/', instead: 'Remove the to-do marker.', name: 'todo'),
+
+new ForbiddenComment('/\/\*\*[\s*]*[^@\s*\/]/', instead: 'Write the description as #[Documentation(\'...\')] on the attribute, not in a docblock.', name: 'attributeDescription', declaring: new HavingAttribute(Attribute::class)),
+```
+
+The `declaring` argument of any of the three takes a selector, and the rule applies in a namespace that declares a class it selects.
 
 <a name="forbidden-type"></a>
 #### ForbiddenType
 
-A declaration does not use these types. Parameters and properties are checked by default, and `targets` may also include `return` and `constant`. The `names` argument limits the rule to certain names:
+A declaration does not use these types. Parameters and properties are checked by default, and `targets` may also include `return` and `constant`. The `namesMatching` argument limits the rule to certain names:
 
 ```php
-new ForbiddenType('modelReturnType', types: [Model::class], message: 'Return its DataModel.', targets: ['return']),
+new ForbiddenType([Model::class], instead: 'Return its DataModel.', name: 'modelReturnType', targets: ['return']),
 
-new ForbiddenType('stringBucket', types: ['string'], message: 'Take a value.', names: '/^bucket(name)?$/i'),
+new ForbiddenType(['string'], instead: 'Take a value.', name: 'stringBucket', namesMatching: '/^bucket(name)?$/i'),
 ```
 
 <a name="allowed-type"></a>
@@ -466,10 +483,10 @@ new ForbiddenType('stringBucket', types: ['string'], message: 'Take a value.', n
 The parameters and return values of methods use only these types. Types from docblocks are included, and `null` is always allowed:
 
 ```php
-new AllowedType('readReturns', builtIn: ['bool'], classes: $data, message: 'Return a DataModel.', targets: ['return'], lists: true, in: ['App\Storage\Read']),
+new AllowedType(['bool', $data], instead: 'Return a DataModel.', name: 'readReturns', in: ['App\Storage\Read'], targets: ['return'], lists: true),
 ```
 
-The `builtIn` argument accepts `scalar`, `bool`, `int`, `float`, `string`, `null`, and `void`, each of which may end with `[]` to allow a list of them. The `lists` argument allows a list of the selected `classes`. Constructors are not checked unless you change `methods`.
+The `types` argument accepts `scalar`, `bool`, `int`, `float`, `string`, `null`, and `void`, each of which may end with `[]` to allow a list of them, or a selector for the classes that will do. The `lists` argument allows a list of each selected class. Constructors are not checked unless you change `methods`.
 
 <a name="forbidden-operation"></a>
 #### ForbiddenOperation
@@ -477,21 +494,21 @@ The `builtIn` argument accepts `scalar`, `bool`, `int`, `float`, `string`, `null
 These operators are not applied to something of this name. The `operand` argument may be `literal`, so that only a written number is reported:
 
 ```php
-new ForbiddenOperation('revision', names: '/^revision$/i', operators: ['+', '-'], operand: 'literal', message: 'Use RevisionValue.', except: [RevisionValue::class]),
+new ForbiddenOperation(['+', '-'], namesMatching: '/^revision$/i', instead: 'Use RevisionValue.', name: 'revision', except: [RevisionValue::class], operand: 'literal'),
 
-new ForbiddenOperation('timing', names: '/token$/i', operators: ['==', '===', '!=', '!=='], message: 'Use hash_equals().'),
+new ForbiddenOperation(['==', '===', '!=', '!=='], namesMatching: '/token$/i', instead: 'Use hash_equals().', name: 'timing'),
 ```
 
-<a name="inline-decision"></a>
-#### InlineDecision
+<a name="forbidden-decision"></a>
+#### ForbiddenDecision
 
 A condition here is an answer, not a calculation. Working it out belongs to a class that decides:
 
 ```php
-new InlineDecision(in: [Layer::actions, Layer::controllers], branching: Laravel::branching, computing: [...InlineDecision::computing, ...Laravel::computing]),
+new ForbiddenDecision(in: [Layer::actions, Layer::controllers], branching: Laravel::branching, computing: [...ForbiddenDecision::computing, ...Laravel::computing]),
 ```
 
-The `asking` argument lists functions that only ask, such as `is_null`.
+The `asking` argument lists functions that only ask, such as `is_null`. The rule may be named, so a definition may hold several.
 
 <a name="known-keys"></a>
 #### KnownKeys
@@ -499,7 +516,7 @@ The `asking` argument lists functions that only ask, such as `is_null`.
 When a class is built from an array, a key that none of its properties is read from is often ignored without an error. This plugin reports these keys:
 
 ```php
-new KnownKeys('sourceKey', of: $data, attribute: Source::class, attributeProperty: 'source'),
+new KnownKeys($data, name: 'sourceKey', attribute: Source::class, attributeProperty: 'source'),
 ```
 
 The `builders` argument lists what builds such a class, with the position of the array, and is `['from' => 0]` by default. If only the attribute may name a key, set `orPropertyName` to `false`.
@@ -525,13 +542,13 @@ These plugins are in the `Zerotoprod\RatifyPlugins\Laravel` namespace. The `Lara
 > [!NOTE]
 > In the examples below, `Laravel` and `Calls` are imported with `use Zerotoprod\RatifyPlugins\Laravel\Calls as Laravel;` and `use Zerotoprod\RatifyPlugins\Calls;`. If your project does not have all of the `illuminate` packages, list the classes that are missing in `mayMatchNothing`.
 
-<a name="column-string"></a>
-#### ColumnString
+<a name="forbidden-column-string"></a>
+#### ForbiddenColumnString
 
 Columns are named using the enum of their table instead of a string:
 
 ```php
-new ColumnString(paths: ['app/Columns/*.php'], attribute: Table::class),
+new ForbiddenColumnString(['app/Columns/*.php'], attribute: Table::class),
 ```
 
 <a name="loaded-relation"></a>
@@ -583,15 +600,15 @@ A recipe that you have pasted does not improve when this package does. The const
 #### What Leads Outside Is Used In One Place
 
 ```php
-new ForbiddenCall('query', calls: Laravel::database, message: 'Ask a query.', in: [Layer::app], except: $queries),
-new ForbiddenCall('transaction', calls: [ConnectionInterface::class => ['transaction'], DB::class => ['transaction']], message: 'Use a transaction class.', in: [Layer::app], except: [Layer::transactions, ...$queries]),
-new ForbiddenCall('http', calls: [...Laravel::http, 'App\Integrations\<System>\<System>Client' => ['*', '__construct']], message: 'Send a call.', in: [Layer::app], except: [Layer::integrations]),
-new ForbiddenCall('outside', calls: [
+new ForbiddenCall(Laravel::database, instead: 'Ask a query.', name: 'query', in: [Layer::app], except: $queries),
+new ForbiddenCall([ConnectionInterface::class => ['transaction'], DB::class => ['transaction']], instead: 'Use a transaction class.', name: 'transaction', in: [Layer::app], except: [Layer::transactions, ...$queries]),
+new ForbiddenCall([...Laravel::http, 'App\Integrations\<System>\<System>Client' => ['*', '__construct']], instead: 'Send a call.', name: 'http', in: [Layer::app], except: [Layer::integrations]),
+new ForbiddenCall([
     ...Calls::files, ...Calls::processes,
     ...Laravel::filesystem, ...Laravel::queue, ...Laravel::redis, ...Laravel::mail, ...Laravel::events,
     'App\Integrations\<System>\Read' => ['*', '__construct'],
     'App\Integrations\<System>\Write' => ['*', '__construct'],
-], message: 'Do it in an action.', in: [Layer::app], except: [Layer::actions, ...$queries]),
+], instead: 'Do it in an action.', name: 'outside', in: [Layer::app], except: [Layer::actions, ...$queries]),
 new LoadedRelation(in: [Layer::app], except: $queries),
 ```
 
@@ -599,8 +616,8 @@ new LoadedRelation(in: [Layer::app], except: $queries),
 #### Sensitive Data
 
 ```php
-new ForbiddenCall('reveal', calls: ['App\Values' => ['reveal'], SensitiveParameterValue::class => ['getValue']], message: 'Pass the value on.', except: [Layer::values, Layer::integrations, Layer::casts]),
-new ForbiddenType('sensitiveString', types: ['string'], message: 'Take a value.', names: '/(?:token|secret|password)$/i', in: [Layer::app], except: [Layer::values, Layer::responses]),
+new ForbiddenCall(['App\Values' => ['reveal'], SensitiveParameterValue::class => ['getValue']], instead: 'Pass the value on.', name: 'reveal', except: [Layer::values, Layer::integrations, Layer::casts]),
+new ForbiddenType(['string'], instead: 'Take a value.', name: 'sensitiveString', in: [Layer::app], except: [Layer::values, Layer::responses], namesMatching: '/(?:token|secret|password)$/i'),
 new EveryClass(new In(Layer::responses), must: [new NotUse([CredentialValue::class])], because: 'A secret is never given to the browser.', name: 'secretsNotSent'),
 ```
 
@@ -610,17 +627,17 @@ If one value may be opened elsewhere, add `PhoneValue::class => ['!*']` to the f
 #### Raw Input Is Read In One Place
 
 ```php
-new ForbiddenCall('rawInput', calls: [
+new ForbiddenCall([
     Request::class => ['*', '!header', ...Laravel::requestMetadata],
     RequestFacade::class => ['*', '!header', ...Laravel::requestMetadata],
     ParameterBag::class => ['*'],
     HeaderBag::class => ['*'],
     ResponseHeaderBag::class => ['!*'], // it extends HeaderBag
-], message: 'Take the request model.', except: [FromRequest::class]),
-new ForbiddenCall('namedHeader', calls: [Request::class => ['header'], RequestFacade::class => ['header']], message: 'Build a header model from $Request->header().', minArguments: 1, except: [FromRequest::class]),
-new ForbiddenCall('requestModel', calls: ['App\Http\Requests' => ['from', '__construct']], message: 'Take it as a parameter.', except: [FromRequest::class, Layer::requests]),
-new ForbiddenCall('validator', calls: ['validator', Validator::class => ['*'], Factory::class => ['*']], message: 'Validate in the request model.', minArguments: 1, except: [FromRequest::class]),
-new ForbiddenCode('formRequests', message: 'Take the request model.', classes: [FormRequest::class], in: [Layer::app]),
+], instead: 'Take the request model.', name: 'rawInput', except: [FromRequest::class]),
+new ForbiddenCall([Request::class => ['header'], RequestFacade::class => ['header']], instead: 'Build a header model from $Request->header().', name: 'namedHeader', except: [FromRequest::class], minArguments: 1),
+new ForbiddenCall(['App\Http\Requests' => ['from', '__construct']], instead: 'Take it as a parameter.', name: 'requestModel', except: [FromRequest::class, Layer::requests]),
+new ForbiddenCall(['validator', Validator::class => ['*'], Factory::class => ['*']], instead: 'Validate in the request model.', name: 'validator', except: [FromRequest::class], minArguments: 1),
+new ForbiddenClass([FormRequest::class], instead: 'Take the request model.', name: 'formRequests', in: [Layer::app]),
 new EveryClass(new AllOf(new In(Layer::controllers), new OfKind(Kind::Class_)), must: [new HaveParameterAttributes(['App\Http\Requests' => FromRequest::class])], because: 'A request model is injected.', name: 'requests', mayMatchNothing: true),
 ```
 
@@ -630,25 +647,25 @@ The last entry is checked by the [`Rector`](#rector) plugin.
 #### A Response Is Built In One Way
 
 ```php
-new ForbiddenCall('response', calls: ['App\Http\Responses' => ['__construct']], message: 'Use from().', except: [Layer::responses]),
-new CallArgument('responseArray', calls: ['App\Http\Responses' => ['from' => 0]], must: new BeWrittenAs([Array_::class]), message: 'Write the array here.', except: [Layer::responses]),
+new ForbiddenCall(['App\Http\Responses' => ['__construct']], instead: 'Use from().', name: 'response', except: [Layer::responses]),
+new EveryArgument(['App\Http\Responses' => ['from' => 0]], must: new BeWrittenAs([Array_::class]), instead: 'Write the array here.', name: 'responseArray', except: [Layer::responses]),
 ```
 
 <a name="recipe-page-props"></a>
 #### The Props Of A Page Have A Shape
 
 ```php
-new CallArgument('pageProps', calls: ['inertia' => 1, Inertia::class => ['render' => 1], ResponseFactory::class => ['render' => 1]], must: new BeFrom([Layer::props], attribute: Page::class, through: ['toArray']), message: 'Pass a props model.', parameters: ['props']),
+new EveryArgument(['inertia' => 1, Inertia::class => ['render' => 1], ResponseFactory::class => ['render' => 1]], must: new BeFrom([Layer::props], attribute: Page::class, through: ['toArray']), instead: 'Pass a props model.', name: 'pageProps', parameters: ['props']),
 ```
 
 <a name="recipe-outside-system"></a>
 #### A Call To An Outside System
 
 ```php
-new OneCall('apiCall', calls: ['App\Integrations\<System>\<System>Client' => ['*', '!messageUrl']], in: $calls, message: 'Send one request.'),
-new AllowedType('apiCallTakes', builtIn: ['scalar'], classes: $values, message: 'Take values and DataModels.', targets: ['parameter'], in: $calls),
-new AllowedType('apiCallReturns', builtIn: ['scalar'], classes: new AnyOf($data, new Named(StreamInterface::class)), message: 'Return a DataModel.', targets: ['return'], lists: true, in: $calls),
-new ForbiddenCall('newClient', calls: ['App\Integrations\<System>\<System>Client' => ['__construct']], message: 'Take the client in the constructor.', in: $calls),
+new OneCall(['App\Integrations\<System>\<System>Client' => ['*', '!messageUrl']], instead: 'Send one request.', name: 'apiCall', in: $calls),
+new AllowedType(['scalar', $values], instead: 'Take values and DataModels.', name: 'apiCallTakes', in: $calls, targets: ['parameter']),
+new AllowedType(['scalar', new AnyOf($data, new Named(StreamInterface::class))], instead: 'Return a DataModel.', name: 'apiCallReturns', in: $calls, targets: ['return'], lists: true),
+new ForbiddenCall(['App\Integrations\<System>\<System>Client' => ['__construct']], instead: 'Take the client in the constructor.', name: 'newClient', in: $calls),
 new ClassesIn('App\Integrations\<System>\Read', must: [
     new HaveNoPublicMethodsBesides('__construct', '__invoke'),
     new UseOnly(['App\Integrations\<System>\<System>Client', 'App\Integrations\<System>\DataModels', 'App\Values', StreamInterface::class]),
@@ -663,23 +680,23 @@ Add the same `ClassesIn` for your `Write` folder. `!messageUrl` excludes a metho
 Register one block for each store. This one is for the cache:
 
 ```php
-new ForbiddenCall('cache', calls: Laravel::cache, message: 'Ask a query.', in: [Layer::app], except: [Layer::cacheRead, Layer::cacheWrite]),
-new OneCall('cacheQuery', calls: Laravel::cache, in: [Layer::cacheRead, Layer::cacheWrite], message: 'Make one call to the cache.'),
-new ForbiddenCall('cacheReadWrites', calls: [Cache::class => ['*', '!get', '!has', '!missing', '!many'], Repository::class => ['*', '!get', '!has', '!missing', '!many']], message: 'A read changes nothing.', in: [Layer::cacheRead]),
-new ForbiddenCall('cacheStores', calls: [Cache::class => ['store', 'driver', 'tags', 'lock'], CacheFactory::class => ['store']], message: 'Use the default store.', in: [Layer::cacheRead, Layer::cacheWrite]),
-new ForbiddenCode('cacheLogic', message: 'Decide elsewhere.', nodes: ForbiddenCode::logic, in: [Layer::cacheRead, Layer::cacheWrite]),
-new CallArgument('cacheKey', calls: [Cache::class => ['*' => 0], Repository::class => ['*' => 0]], must: new BeCaseOf([CacheKey::class]), message: 'Use a case of CacheKey.', parameters: ['key', 'keys', 'values'], required: true, in: [Layer::cacheRead, Layer::cacheWrite]),
-new AllowedType('cacheTakes', builtIn: ['scalar', 'scalar[]'], classes: $values, message: 'Take values and DataModels.', targets: ['parameter'], lists: true, in: [Layer::cacheRead, Layer::cacheWrite]),
-new AllowedType('cacheReads', builtIn: ['bool'], classes: $data, message: 'Return a DataModel.', targets: ['return'], lists: true, in: [Layer::cacheRead]),
-new AllowedType('cacheWrites', builtIn: ['bool'], classes: null, message: 'Return a bool, and fail by throwing.', targets: ['return'], in: [Layer::cacheWrite]),
+new ForbiddenCall(Laravel::cache, instead: 'Ask a query.', name: 'cache', in: [Layer::app], except: [Layer::cacheRead, Layer::cacheWrite]),
+new OneCall(Laravel::cache, instead: 'Make one call to the cache.', name: 'cacheQuery', in: [Layer::cacheRead, Layer::cacheWrite]),
+new ForbiddenCall([Cache::class => ['*', '!get', '!has', '!missing', '!many'], Repository::class => ['*', '!get', '!has', '!missing', '!many']], instead: 'A read changes nothing.', name: 'cacheReadWrites', in: [Layer::cacheRead]),
+new ForbiddenCall([Cache::class => ['store', 'driver', 'tags', 'lock'], CacheFactory::class => ['store']], instead: 'Use the default store.', name: 'cacheStores', in: [Layer::cacheRead, Layer::cacheWrite]),
+new ForbiddenSyntax(ForbiddenSyntax::logic, instead: 'Decide elsewhere.', name: 'cacheLogic', in: [Layer::cacheRead, Layer::cacheWrite]),
+new EveryArgument([Cache::class => ['*' => 0], Repository::class => ['*' => 0]], must: new BeCaseOf([CacheKey::class]), instead: 'Use a case of CacheKey.', name: 'cacheKey', in: [Layer::cacheRead, Layer::cacheWrite], parameters: ['key', 'keys', 'values'], required: true),
+new AllowedType(['scalar', 'scalar[]', $values], instead: 'Take values and DataModels.', name: 'cacheTakes', in: [Layer::cacheRead, Layer::cacheWrite], targets: ['parameter'], lists: true),
+new AllowedType(['bool', $data], instead: 'Return a DataModel.', name: 'cacheReads', in: [Layer::cacheRead], targets: ['return'], lists: true),
+new AllowedType(['bool'], instead: 'Return a bool, and fail by throwing.', name: 'cacheWrites', in: [Layer::cacheWrite], targets: ['return']),
 new EveryClass(new In(Layer::cacheRead, Layer::cacheWrite), must: [new HaveNoPublicMethodsBesides('__construct', '__invoke')], because: 'A query does one thing.', name: 'cacheQueries', mayMatchNothing: true),
 ```
 
 For the session, use `Laravel::session`, and also report `Laravel::sessionWrites` outside of its queries. When listing both in one argument, merge them with `array_merge_recursive`, since both have entries for a request. Its keys take two entries, since `session()` takes no key:
 
 ```php
-new CallArgument('sessionKey', calls: [Session::class => ['get' => 0, 'put' => 0, 'pull' => 0, 'push' => 0, 'has' => 0, 'forget' => 0, 'flash' => 0]], must: new BeCaseOf([SessionKey::class]), message: 'Use a case of SessionKey.', parameters: ['key', 'keys'], required: true),
-new CallArgument('sessionFunctionKey', calls: ['session' => 0], must: new BeCaseOf([SessionKey::class]), message: 'Use a case of SessionKey.'),
+new EveryArgument([Session::class => ['get' => 0, 'put' => 0, 'pull' => 0, 'push' => 0, 'has' => 0, 'forget' => 0, 'flash' => 0]], must: new BeCaseOf([SessionKey::class]), instead: 'Use a case of SessionKey.', name: 'sessionKey', parameters: ['key', 'keys'], required: true),
+new EveryArgument(['session' => 0], must: new BeCaseOf([SessionKey::class]), instead: 'Use a case of SessionKey.', name: 'sessionFunctionKey'),
 ```
 
 For the database, `Laravel::database` replaces the list of calls, and the `query` entry [above](#recipe-outside) already reports it elsewhere. Report the methods that write, such as `save`, `update`, and `delete`, in your read folder.
@@ -688,22 +705,22 @@ For the database, `Laravel::database` replaces the list of calls, and the `query
 #### Configuration Is Injected
 
 ```php
-new ForbiddenCode('config', message: 'Inject it.', classes: [Config::class, 'Config', 'Illuminate\Config', 'Illuminate\Contracts\Config', 'Illuminate\Container\Attributes\Config'], except: ['App\Providers']),
-new ForbiddenCall('configCall', calls: ['config', 'env'], message: 'Inject it.', except: ['App\Providers']),
-new CallArgument('configService', calls: [
+new ForbiddenClass([Config::class, 'Config', 'Illuminate\Config', 'Illuminate\Contracts\Config', 'Illuminate\Container\Attributes\Config'], instead: 'Inject it.', name: 'config', except: ['App\Providers']),
+new ForbiddenCall(['config', 'env'], instead: 'Inject it.', name: 'configCall', except: ['App\Providers']),
+new EveryArgument([
     'app' => 0, 'resolve' => 0,
     Container::class => ['make' => 0, 'makeWith' => 0, 'get' => 0],
     App::class => ['make' => 0, 'makeWith' => 0, 'get' => 0],
-], must: new NotBeText(matching: '/^config$/'), message: 'Inject it.', parameters: ['abstract', 'name', 'id'], except: ['App\Providers']),
-new ForbiddenText('configInViews', in: ['resources/views'], pattern: Laravel::configInText, message: 'Inject it.'),
+], must: new NotBeText(matching: '/^config$/'), instead: 'Inject it.', name: 'configService', except: ['App\Providers'], parameters: ['abstract', 'name', 'id']),
+new ForbiddenText(Laravel::configInText, 'Inject it.', 'configInViews', ['resources/views']),
 ```
 
 <a name="recipe-debugging"></a>
 #### Nothing Is Left From Debugging
 
 ```php
-new ForbiddenCall('debugging', calls: ['dd', 'ddd', 'dump', 'ray', 'var_dump'], message: 'Remove it.'),
-new ForbiddenCode('exit', message: 'Throw instead.', nodes: [Exit_::class]),
+new ForbiddenCall(['dd', 'ddd', 'dump', 'ray', 'var_dump'], instead: 'Remove it.', name: 'debugging'),
+new ForbiddenSyntax([Exit_::class], instead: 'Throw instead.', name: 'exit'),
 new RectorRule(RemoveFuncCallRector::class, ['dd', 'dump', 'ray', 'var_dump']),
 ```
 
@@ -726,24 +743,26 @@ For convenience, the following table lists the arguments that are accepted by ea
 
 | Plugin | Arguments |
 | --- | --- |
-| `AllowedType` | `name`, `builtIn`, `classes`, `message`, `targets`, `lists`, `methods`, `in`, `except`, `mayMatchNothing` |
-| `CallArgument` | `name`, `calls`, `must`, `message`, `parameters`, `required`, `in`, `except`, `identifier`, `mayMatchNothing` |
-| `ForbiddenCall` | `name`, `calls`, `message`, `minArguments`, `in`, `except`, `identifier`, `mayMatchNothing` |
-| `ForbiddenCode` | `name`, `message`, `classes`, `nodes`, `comments`, `in`, `except`, `identifier`, `mayMatchNothing`, `of` |
-| `ForbiddenOperation` | `name`, `names`, `operators`, `message`, `operand`, `in`, `except`, `mayMatchNothing` |
-| `ForbiddenType` | `name`, `types`, `message`, `targets`, `names`, `in`, `except`, `mayMatchNothing` |
-| `InlineDecision` | `in`, `message`, `asking`, `branching`, `computing`, `except`, `mayMatchNothing` |
-| `KnownKeys` | `name`, `of`, `builders`, `attribute`, `attributeProperty`, `orPropertyName`, `allowDynamic`, `tip`, `in`, `except`, `mayMatchNothing` |
-| `OneCall` | `name`, `calls`, `in`, `message`, `except`, `mayMatchNothing` |
-| `Pure` | `of`, `pure`, `impure`, `except`, `tip`, `in`, `mayMatchNothing` |
+| `AllowedType` | `types`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `targets`, `lists`, `methods` |
+| `EveryArgument` | `calls`, `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `parameters`, `required`, `identifier` |
+| `ForbiddenCall` | `calls`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `minArguments`, `identifier` |
+| `ForbiddenClass` | `classes`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
+| `ForbiddenComment` | `matching`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
+| `ForbiddenDecision` | `in`, `instead`, `name`, `except`, `mayMatchNothing`, `asking`, `branching`, `computing` |
+| `ForbiddenOperation` | `operators`, `namesMatching`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `operand` |
+| `ForbiddenSyntax` | `nodes`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
+| `ForbiddenType` | `types`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `targets`, `namesMatching` |
+| `KnownKeys` | `of`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `builders`, `attribute`, `attributeProperty`, `orPropertyName`, `allowDynamic` |
+| `OneCall` | `calls`, `instead`, `name`, `in`, `except`, `mayMatchNothing` |
+| `Pure` | `of`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `mayUse`, `mustNotUse` |
 | `ReplaceFuncCall` | `replacements` |
-| `Laravel\ColumnString` | `paths`, `attribute`, `ignoredColumns`, `tip` |
-| `Laravel\LoadedRelation` | `in`, `except`, `tip`, `mayMatchNothing` |
-| `Laravel\Responses` | `in`, `models`, `headers`, `mayMatchNothing` |
+| `Laravel\ForbiddenColumnString` | `paths`, `instead`, `name`, `attribute`, `ignoredColumns` |
+| `Laravel\LoadedRelation` | `instead`, `name`, `in`, `except`, `mayMatchNothing` |
+| `Laravel\Responses` | `in`, `models`, `mayMatchNothing`, `headers` |
 | `Laravel\Routes` | `enums`, `controllers`, `closures`, `methods`, `calls`, `patterns` |
 | `PestArch` | None |
-| `PhpStan` | `level`, `paths`, `excludePaths`, `identifierPrefix` |
-| `Pint` | `preset`, `exclude` |
+| `PhpStan` | `paths`, `level`, `skipping`, `identifierPrefix` |
+| `Pint` | `preset`, `skipping` |
 | `Rector` | `paths` |
 
 </div>
@@ -754,13 +773,13 @@ For convenience, the following table lists the arguments that are accepted by ea
 Sometimes you may need to exempt part of your project from a rule. To accomplish this, you may use Ratify's `Exempt` class. When doing so, you must provide a reason:
 
 ```php
-new Exempt('app/Legacy', from: InlineDecisionRule::class, because: 'It is being replaced.'),
+new Exempt('app/Legacy', from: ForbiddenDecisionRule::class, because: 'It is being replaced.'),
 ```
 
 As you can see, a plugin's rule is exempted using the name of its rule class. If the plugin may be registered more than once, you should append the name that you gave it. You may also provide the identifier of any other PHPStan error:
 
 ```php
-new Exempt('tests', from: [ForbiddenCodeRule::class.':todo', ForbiddenCallRule::class.':reveal', 'property.uninitializedReadonly'], because: 'Tests reveal what they check.'),
+new Exempt('tests', from: [ForbiddenCommentRule::class.':todo', ForbiddenCallRule::class.':reveal', 'property.uninitializedReadonly'], because: 'Tests reveal what they check.'),
 ```
 
 The expectations of a `ClassesIn` are exempted using the name of the expectation's class, while an `EveryClass` is exempted using its name.
@@ -820,10 +839,10 @@ Your rule does not need to consider where it applies, what is exempt, or how its
 <a name="registering-rules"></a>
 ### Registering Rules
 
-To register your rule, add a `PhpStanRule` to your `ratify.php` file. The `options` are passed to the constructor of your rule, while the `in` argument determines where the rule applies:
+To register your rule, add a `PhpStanRule` to your `ratify.php` file. The `options` are passed to the constructor of your rule, while the `in` argument determines where the rule applies. Give it a `name` if a definition may hold it more than once or an exemption should name it:
 
 ```php
-new PhpStanRule(NoSleepRule::class, options: ['seconds' => 1], in: [Layer::actions]),
+new PhpStanRule(NoSleepRule::class, ['seconds' => 1], name: 'noSleep', in: [Layer::actions]),
 ```
 
 A case of an enum is passed to your rule as its value, such as `App\Actions`. A selector is passed to your rule as a `ClassMatcher`. A namespace or class is matched as Ratify matches it, whatever its case. `**` is refused, so write a name for each depth that you mean.
@@ -852,7 +871,7 @@ The following classes are considered to be public and may be safely used within 
 
 - The plugins and tools, including their constructors.
 - The values that are read by a tool: `PhpStanRule`, `PhpStanService`, `RectorRule`, `RectorSet`, `PintRule`, `ArchTest`, and `ForbiddenText`.
-- What `CallArgument` is given: `Argument`, `Checked` and the classes that implement it, and `Replacement`.
+- What `EveryArgument` is given: `Argument`, `Checked` and the classes that implement it, and `Replacement`.
 - The lists of calls: `Calls` and `Laravel\Calls`.
 - The classes that are used to write rules: `NodeCheck`, `FileCheck`, `Finding`, `Call`, `CallList`, `Matched`, `Syntax`, `Places`, `Place`, `Reflection`, `ClassMatcher`, `EnumCases`, `BuiltIn`, and `ImportsClasses`.
 - The names of the rule classes, since they are used by exemptions. However, their constructors are not public.
@@ -873,6 +892,94 @@ vendor/bin/phpstan clear-result-cache
 ```
 
 Likewise, Pest's TIA mode does not watch your `vendor` directory. If you use this feature, you should run Pest once using the `--fresh` option.
+
+<a name="upgrading-from-4x"></a>
+### Upgrading From 4.x
+
+Every rule takes its arguments in one order, which reads as a sentence:
+
+> **subject**, [**must**], **instead**, **name**, **in**, **except**, **mayMatchNothing**, then the rule's own options
+
+Only the subject is given by position. Everything else is named. Classes and arguments whose names did not fit that sentence were renamed. There is no compatibility layer.
+
+**Classes.** Rename each of the following:
+
+<div class="overflow-auto">
+
+| Before | After | Why |
+| --- | --- | --- |
+| `CallArgument` | [`EveryArgument`](#every-argument) | Reads like `EveryClass(..., must: ...)` |
+| `ForbiddenCode` with `classes` | [`ForbiddenClass`](#forbidden-class) | One required subject each |
+| `ForbiddenCode` with `nodes` | [`ForbiddenSyntax`](#forbidden-syntax) | One required subject each |
+| `ForbiddenCode` with `comments` | [`ForbiddenComment`](#forbidden-comment) | One required subject each |
+| `InlineDecision` | [`ForbiddenDecision`](#forbidden-decision) | It is what may not be |
+| `Laravel\ColumnString` | [`Laravel\ForbiddenColumnString`](#forbidden-column-string) | It is what may not be |
+
+</div>
+
+Each rule class was renamed with its plugin, such as `EveryArgumentRule`. `ForbiddenCodeRule` became one rule class for each of the three plugins.
+
+**Arguments.**
+
+<div class="overflow-auto">
+
+| Where | Before | After |
+| --- | --- | --- |
+| Every plugin that has it | `message`, `tip` | `instead` |
+| `AllowedType` | `builtIn`, `classes` | `types`, one list of built-in names and selectors |
+| `ForbiddenType`, `ForbiddenOperation` | `names` | `namesMatching` |
+| `ForbiddenCode` | `comments` | `matching` of `ForbiddenComment` |
+| `ForbiddenCode` | `of` | `declaring` |
+| `ForbiddenText` | `pattern` | `matching` |
+| `Pure` | `pure`, `impure` | `mayUse`, `mustNotUse` |
+| `PhpStanRule` | `entry` | `name` |
+| `PhpStan` | `excludePaths` | `skipping` |
+| `Pint` | `exclude` | `skipping` |
+
+</div>
+
+**Constants.**
+
+<div class="overflow-auto">
+
+| Before | After |
+| --- | --- |
+| `ForbiddenCode::logic` | `ForbiddenSyntax::logic` |
+| `InlineDecision::computing` | `ForbiddenDecision::computing` |
+
+</div>
+
+`Pure::pure` and `Pure::impure` keep their names.
+
+`KnownKeys`, `ForbiddenDecision`, `Pure`, `LoadedRelation`, and `ForbiddenColumnString` now take an optional `name`. Without one, the identifier comes from the class, such as `app.forbiddenDecision`. With one, it is the name, such as `app.controllerDecisions`, so a definition may hold several.
+
+**Exemptions.** Replace the rule classes of the renamed rules:
+
+<div class="overflow-auto">
+
+| Before | After |
+| --- | --- |
+| `CallArgumentRule::class` | `EveryArgumentRule::class` |
+| `ForbiddenCodeRule::class.':name'` | The `Rule` of `ForbiddenClass`, `ForbiddenSyntax`, or `ForbiddenComment`, with `:name` |
+| `InlineDecisionRule::class` | `ForbiddenDecisionRule::class` |
+| `ColumnStringRule::class` | `ForbiddenColumnStringRule::class` |
+
+</div>
+
+An exemption from all of `ForbiddenCodeRule::class`, without a name, needs up to three entries.
+
+**Default identifiers.** Rules without a name take their identifier from their class. PHPStan baselines and `@phpstan-ignore` comments have to follow:
+
+<div class="overflow-auto">
+
+| Before | After |
+| --- | --- |
+| `app.inlineDecision` | `app.forbiddenDecision` |
+| `app.columnString` | `app.forbiddenColumnString` |
+
+</div>
+
+The identifiers of named rules do not change.
 
 <a name="upgrading-from-3x"></a>
 ### Upgrading From 3.x
@@ -897,7 +1004,7 @@ The settings that a tool reads itself, such as `excludePaths` of `PhpStan`, may 
 
 | Before | Now |
 | --- | --- |
-| `LiteralArgument`, `TypedArgument` | [`CallArgument`](#call-argument) |
+| `LiteralArgument`, `TypedArgument` | [`EveryArgument`](#every-argument) |
 | `ArithmeticOnName` | [`ForbiddenOperation`](#forbidden-operation) |
 | `SourceKey` | [`KnownKeys`](#known-keys) |
 | `ImpureNoun` | [`Pure`](#pure) |
@@ -910,11 +1017,11 @@ The settings that a tool reads itself, such as `excludePaths` of `PhpStan`, may 
 | `ConfigIsInjected` | [A recipe](#recipe-configuration) |
 | `NoDebuggingCalls`, `ForbiddenFunctions` | [A recipe](#recipe-debugging) |
 | `DataModels` | [A recipe](#recipe-data-models) |
-| `ColumnString`, `Routes`, `Responses` | The same names in the `Laravel` namespace |
+| `ColumnString`, `Routes`, `Responses` | The same names in the `Laravel` namespace (`ColumnString` is now `ForbiddenColumnString`) |
 
 </div>
 
-**Arguments.** `ForbiddenCode` no longer takes `functions` (use `ForbiddenCall`) or `services` (use `CallArgument`). `ForbiddenType` no longer takes `allowed`. `InlineDecision` requires `in`, takes `message` instead of `tip`, and its Laravel lists are now in `Laravel\Calls`. `ColumnString` no longer takes `tableName`. `ForbiddenText` takes a list of folders. `ReplaceFuncCall` takes `Replacement` objects. Calls that were listed for `put([$key => $value])` now need the position `[1, 'values']`.
+**Arguments.** `ForbiddenCode` (now split into `ForbiddenClass`, `ForbiddenSyntax`, and `ForbiddenComment`) no longer takes `functions` (use `ForbiddenCall`) or `services` (use `EveryArgument`). `ForbiddenType` no longer takes `allowed`. `ForbiddenDecision` requires `in`, and its Laravel lists are now in `Laravel\Calls`. `ForbiddenColumnString` no longer takes `tableName`. `ForbiddenText` takes a list of folders. `ReplaceFuncCall` takes `Replacement` objects. Calls that were listed for `put([$key => $value])` now need the position `[1, 'values']`.
 
 **What is no longer reported.** Automatic renaming of the variable that takes a model, arrays returned by controllers, a sensitive value opened by a dynamic method name, `$app['config']`, private helpers in a query or an outside call, and `Order::findOrFail()` in place of `Order::query()->findOrFail()`. Some errors are now on the line of the class.
 

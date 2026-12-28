@@ -25,7 +25,7 @@ function pintFiles(Ratify $Ratify): array
 
 it('writes the preset, the rules and what is left out', function () {
     $files = pintFiles(pintDefinition([
-        new Pint('laravel', exclude: ['docs']),
+        new Pint('laravel', skipping: ['docs']),
         new PintRule('strict_comparison'),
         new PintRule('array_syntax', ['syntax' => 'long']),
         new PintRule('concat_space', false),
@@ -45,10 +45,10 @@ it('writes no rules as an object, as Pint takes them by name', function () {
 });
 
 it('has settings that show what a change does', function () {
-    $Ratify = pintDefinition([new Pint('laravel', exclude: ['docs']), new PintRule('strict_comparison')]);
+    $Ratify = pintDefinition([new Pint('laravel', skipping: ['docs']), new PintRule('strict_comparison')]);
 
     expect(json_decode((string) json_encode($Ratify), true))
-        ->toHaveKey('tools.pint', ['preset' => 'laravel', 'exclude' => ['exclusion' => ['docs']]])
+        ->toHaveKey('tools.pint', ['preset' => 'laravel', 'skipping' => ['exclusion' => ['docs']]])
         ->toHaveKey('contributions.'.PintRule::class.'.strict_comparison.value', ['name' => 'strict_comparison', 'value' => true]);
 });
 

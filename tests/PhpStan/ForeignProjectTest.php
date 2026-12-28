@@ -29,7 +29,7 @@ function barePlugins(): array
 /** @param  list<Preset>  $plugins */
 function bareDefinition(array $plugins): Ratify
 {
-    return new Ratify(__DIR__.'/Foreign', [new PhpStan(level: 0, paths: ['src']), ...$plugins], ['Acme\Shop' => 'src']);
+    return new Ratify(__DIR__.'/Foreign', [new PhpStan(paths: ['src'], level: 0), ...$plugins], ['Acme\Shop' => 'src']);
 }
 
 /** @return list<string> each error as `file:line identifier` */

@@ -9,11 +9,10 @@ use Zerotoprod\Ratify\Selectors\Named;
 use Zerotoprod\RatifyPlugins\AllowedType\AllowedType;
 
 return new AllowedType(
-    'apiCallReturns',
-    builtIn: ['scalar'],
-    classes: new AnyOf(new Extending(Record::class), new Named(Document::class)),
-    message: 'Return a record.',
+    ['scalar', new AnyOf(new Extending(Record::class), new Named(Document::class))],
+    instead: 'Return a record.',
+    name: 'apiCallReturns',
+    in: [ForeignLayer::calls],
     targets: ['return'],
     lists: true,
-    in: [ForeignLayer::calls],
 );
