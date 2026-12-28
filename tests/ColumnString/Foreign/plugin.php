@@ -1,6 +1,6 @@
 <?php
 
 use Acme\Shop\Support\Stored;
-use Zerotoprod\RatifyPlugins\ColumnString\ColumnString;
+use Zerotoprod\RatifyPlugins\Laravel\ColumnString\ColumnString;
 
-return new ColumnString(paths: ['src/Persistence/Columns/*.php'], attribute: Stored::class, tableName: 'attribute', ignoredColumns: ['note']);
+return new ColumnString(paths: ['src/Persistence/Columns/*.php'], attribute: Stored::class, ignoredColumns: ['note']);

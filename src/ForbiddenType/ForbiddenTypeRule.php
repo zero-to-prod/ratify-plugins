@@ -10,13 +10,13 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
 use PHPStan\Analyser\Scope;
-use Zerotoprod\RatifyPlugins\PhpStan\Boundaries;
 use Zerotoprod\RatifyPlugins\PhpStan\Finding;
 use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
+use Zerotoprod\RatifyPlugins\PhpStan\Reflection;
 use Zerotoprod\RatifyPlugins\PhpStan\Syntax;
 
 /**
- * A parameter, property or result is not declared with one of these types, always or when it has one of these names.
+ * A parameter, property, result or constant is not declared with one of these types, always or when it has one of these names.
  *
  * Only native types are read, so one that a docblock alone names passes.
  *
@@ -28,19 +28,17 @@ final readonly class ForbiddenTypeRule implements NodeCheck
      * @internal
      *
      * @param  list<string>  $types
-     * @param  list<string>  $targets  `parameter`, `property` and `return`
+     * @param  list<string>  $targets  `parameter`, `property`, `return` and `constant`
      * @param  string|null  $names  a regular expression
-     * @param  array<string, list<string>>  $allowed  names that a class may have after all
      *
      * @throws InvalidArgumentException when `names` is not a regular expression
      */
     public function __construct(
-        private Boundaries $Boundaries,
+        private Reflection $Reflection,
         private array $types,
         private string $message,
         private array $targets,
         private ?string $names = null,
-        private array $allowed = [],
     ) {
         $names === null || Syntax::assertPattern($names, '`names`');
     }
@@ -59,11 +57,9 @@ final readonly class ForbiddenTypeRule implements NodeCheck
             return [];
         }
 
-        $allowed = $this->allowed[$Scope->getClassReflection()?->getName() ?? ''] ?? [];
-
         return array_map(
             fn (string $name): Finding => new Finding($Node->getStartLine(), "$name is declared as $type. $this->message"),
-            array_filter($names, fn (string $name): bool => ! in_array($name, $allowed, true) && ($this->names === null || preg_match($this->names, $name) === 1)),
+            array_values(array_filter($names, fn (string $name): bool => $this->names === null || preg_match($this->names, $name) === 1)),
         );
     }
 
@@ -76,6 +72,10 @@ final readonly class ForbiddenTypeRule implements NodeCheck
 
         if ($Node instanceof Stmt\Property) {
             return [['property'], array_map(fn (Node\PropertyItem $PropertyItem): string => $PropertyItem->name->toString(), array_values($Node->props)), $Node->type];
+        }
+
+        if ($Node instanceof Stmt\ClassConst) {
+            return [['constant'], array_map(fn (Node\Const_ $Const_): string => $Const_->name->toString(), array_values($Node->consts)), $Node->type];
         }
 
         return $Node instanceof FunctionLike
@@ -100,6 +100,6 @@ final readonly class ForbiddenTypeRule implements NodeCheck
 
         $name = $declared instanceof Name ? $Scope->resolveName($declared) : ($declared instanceof Identifier ? $declared->toLowerString() : '');
 
-        return in_array($name, $types, true) || ($declared instanceof Name && $this->Boundaries->isAny($name, $types)) ? $name : null;
+        return in_array($name, $types, true) || ($declared instanceof Name && $this->Reflection->isAny($name, $types)) ? $name : null;
     }
 }

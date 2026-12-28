@@ -1,39 +1,34 @@
 <?php
 
 use Acme\Fixture\Routes\Api;
-use Acme\Fixture\Routes\Web;
 use Tests\PhpStan\FixtureRuleTestCase;
-use Zerotoprod\RatifyPlugins\PhpStan\Places;
-use Zerotoprod\RatifyPlugins\Routes\RouteRegistrationRule;
-use Zerotoprod\RatifyPlugins\Routes\Routes;
+use Zerotoprod\RatifyPlugins\Laravel\Routes\Routes;
+use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
+use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 pest()->extend(FixtureRuleTestCase::class);
 
-it('reports the marked lines and nothing else', function (string $rule, string $fixture) {
-    $this->assertReportsMarkedLines($rule, __DIR__."/Fixtures/$fixture");
-})->with([
-    'a route registered loosely' => [RouteRegistrationRule::class, 'RouteRegistrationRule.php'],
-]);
-
-it('takes any action, and other calls, when told to', function () {
-    $this->assertReportsMarkedLines(new RouteRegistrationRule(
-        new Places(['controllers' => ['Acme\Fixture\Http\Controllers']]),
-        enums: [Api::class => null],
-        action: 'any',
-        allowedCalls: ['middleware'],
-    ), __DIR__.'/Fixtures/RouteRegistrationRule-any.php');
+it('reports the marked lines and nothing else', function () {
+    $this->assertRecipeReports('routes', __DIR__.'/Fixtures/RouteRegistrationRule.php');
 });
 
-it('rewrites what has one rewrite', function (string $rule, string $fixture) {
-    $this->useRule($rule);
-    $this->fix(__DIR__."/Fixtures/$fixture", __DIR__."/Fixtures/$fixture.fixed");
-})->with([
-    'an action' => [RouteRegistrationRule::class, 'RouteRegistrationRule-fix.php'],
-]);
+it('takes a method, a closure and other calls when told to', function () {
+    FixtureRuleTestCase::define([new Routes(enums: [Api::class => null], controllers: ['Acme\Fixture\Http\Controllers'], closures: true, methods: true, calls: ['middleware'])]);
+    $this->assertReportsMarkedLines($this->useDefined(), __DIR__.'/Fixtures/RouteRegistrationRule-any.php');
+});
 
-it('refuses what would report less', function (Closure $build, string $message) {
-    expect($build)->toThrow(InvalidArgumentException::class, $message);
-})->with([
-    'no enums' => [fn () => new Routes(enums: []), 'There are no enums'],
-    'an action' => [fn () => new Routes(enums: [Web::class => 'uri'], action: 'invokeable'), 'The action is invokeable, which is none of invokable, any.'],
-]);
+it('rewrites an action', function () {
+    $this->useRecipes('routes');
+    $this->fix(__DIR__.'/Fixtures/RouteRegistrationRule-fix.php', __DIR__.'/Fixtures/RouteRegistrationRule-fix.php.fixed');
+});
+
+it('refuses to be without enums', function () {
+    new Routes(enums: [], controllers: []);
+})->throws(InvalidArgumentException::class, 'There are no enums');
+
+it('checks no pattern of a request without a method that takes one', function () {
+    $names = fn (Routes $Routes): string => (string) json_encode(broughtBy([new PhpStan(9, ['app']), $Routes])->all(PhpStanRule::class));
+
+    expect($names(new Routes([Api::class => null], [])))->toContain('Match the request with a pattern')
+        ->and($names(new Routes([Api::class => null], [], patterns: [])))->not->toContain('Match the request with a pattern');
+});

@@ -8,7 +8,7 @@ use Zerotoprod\RatifyPlugins\Rector\RectorRule;
 /** A call to a function that has a meaning in the project is a call to the static method that says so. */
 final readonly class ReplaceFuncCall implements Preset
 {
-    /** @param  list<array{function: string, class: class-string, method: string, where?: array<string, scalar|null>, pass?: list<string>}>  $replacements  the first that fits a call is used. The rule says what each option does, and refuses any other */
+    /** @param  list<Replacement>  $replacements  the first that fits a call is used */
     public function __construct(private array $replacements) {}
 
     public function define(): array

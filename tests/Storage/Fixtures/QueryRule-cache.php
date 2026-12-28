@@ -35,7 +35,7 @@ namespace Acme\Fixture\Storage\Cache\Read\Fixtures {
         public function __invoke(): bool
         {
             // StoreKeyRule reports the key.
-            return Cache::has('exchange_rates');
+            return Cache::has('exchange_rates'); // report
         }
     }
 

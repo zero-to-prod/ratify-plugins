@@ -17,16 +17,10 @@ use Rector\Rector\AbstractRector;
 use Zerotoprod\RatifyPlugins\Rector\ImportsClasses;
 
 /**
- * Replaces a call to a function with a call to a static method that means it. Each of REPLACEMENTS has:
- *
- * - `function`, `class` and `method`
- * - `where`: the literal that each of these parameters must be given, by name. Without it, every call is replaced
- * - `pass`: the parameters whose arguments are passed on, in order. Without it, all that are not in `where`
+ * Replaces a call to a function with a call to a static method that means it. Each of REPLACEMENTS is a Replacement.
  *
  * The first that fits is used. A call inside the class itself is left alone, as is one that would lose an argument.
  * Configure it once: Rector replaces REPLACEMENTS when it is configured again.
- *
- * @phpstan-type Replacement array{function: string, class: class-string, method: string, where?: array<string, scalar|null>, pass?: list<string>}
  */
 final class ReplaceFuncCallWithStaticCallRector extends AbstractRector implements ConfigurableRectorInterface
 {
@@ -45,16 +39,13 @@ final class ReplaceFuncCallWithStaticCallRector extends AbstractRector implement
         $unknown = array_diff(array_keys($configuration), [self::REPLACEMENTS]);
         $unknown === [] || throw new InvalidConfigurationException('Unknown: '.implode(', ', $unknown).'.');
 
-        /** @var list<Replacement> $replacements */
-        $replacements = $configuration[self::REPLACEMENTS] ?? [];
+        $replacements = [];
 
-        foreach ($replacements as $replacement) {
-            $missing = array_diff(['function', 'class', 'method'], array_keys($replacement));
-            $missing === [] || throw new InvalidConfigurationException('A replacement needs: '.implode(', ', $missing).'.');
-            $unknown = array_diff(array_keys($replacement), ['function', 'class', 'method', 'where', 'pass']);
-            $unknown === [] || throw new InvalidConfigurationException("The replacement of {$replacement['function']}() has unknown options: ".implode(', ', $unknown).'.');
-            $unknown = array_diff([...array_keys($replacement['where'] ?? []), ...$replacement['pass'] ?? []], $this->parametersOf($replacement['function']));
-            $unknown === [] || throw new InvalidConfigurationException("{$replacement['function']}() has no parameter named: ".implode(', ', $unknown).'.');
+        foreach ((array) ($configuration[self::REPLACEMENTS] ?? []) as $Replacement) {
+            $Replacement instanceof Replacement || throw new InvalidConfigurationException('Each replacement is a Replacement.');
+            $unknown = array_diff([...array_keys($Replacement->where), ...$Replacement->pass ?? []], $this->parametersOf($Replacement->function));
+            $unknown === [] || throw new InvalidConfigurationException("$Replacement->function() has no parameter named: ".implode(', ', $unknown).'.');
+            $replacements[] = $Replacement;
         }
 
         $this->replacements = $replacements;
@@ -69,15 +60,15 @@ final class ReplaceFuncCallWithStaticCallRector extends AbstractRector implement
     /** @param  FuncCall  $node */
     public function refactor(Node $node): ?StaticCall
     {
-        foreach ($this->replacements as $replacement) {
-            if (! $this->isName($node, $replacement['function']) || $this->isWithin($node, $replacement['class'])) {
+        foreach ($this->replacements as $Replacement) {
+            if (! $this->isName($node, $Replacement->function) || $this->isWithin($node, $Replacement->class)) {
                 continue;
             }
 
-            $arguments = $this->argumentsFor($node, $replacement);
+            $arguments = $this->argumentsFor($node, $Replacement);
 
             if ($arguments !== null) {
-                return new StaticCall($this->nameOf($replacement['class']), $replacement['method'], $arguments);
+                return new StaticCall($this->nameOf($Replacement->class), $Replacement->method, $arguments);
             }
         }
 
@@ -87,12 +78,11 @@ final class ReplaceFuncCallWithStaticCallRector extends AbstractRector implement
     /**
      * What to pass on, or null when the replacement does not fit the call.
      *
-     * @param  Replacement  $replacement
      * @return list<Arg>|null
      */
-    private function argumentsFor(FuncCall $FuncCall, array $replacement): ?array
+    private function argumentsFor(FuncCall $FuncCall, Replacement $Replacement): ?array
     {
-        $parameters = $this->parametersOf($replacement['function']);
+        $parameters = $this->parametersOf($Replacement->function);
         $given = [];
 
         foreach ($FuncCall->getRawArgs() as $position => $Arg) {
@@ -106,7 +96,7 @@ final class ReplaceFuncCallWithStaticCallRector extends AbstractRector implement
             $given[$name] = $Arg->value;
         }
 
-        $where = $replacement['where'] ?? [];
+        $where = $Replacement->where;
 
         foreach ($where as $name => $value) {
             if (! isset($given[$name]) || ! $this->isLiteral($given[$name], $value)) {
@@ -116,7 +106,7 @@ final class ReplaceFuncCallWithStaticCallRector extends AbstractRector implement
 
         $rest = array_values(array_diff($parameters, array_keys($where)));
         // The optional ones at the end need not be given.
-        $pass = $replacement['pass'] ?? array_slice($rest, 0, count(array_intersect($rest, array_keys($given))));
+        $pass = $Replacement->pass ?? array_slice($rest, 0, count(array_intersect($rest, array_keys($given))));
 
         if (array_diff($pass, array_keys($given)) !== [] || array_diff(array_keys($given), array_keys($where), $pass) !== []) {
             return null;

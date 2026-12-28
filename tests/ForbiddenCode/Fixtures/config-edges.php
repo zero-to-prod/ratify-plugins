@@ -20,8 +20,8 @@ final class Reader
     {
         $options['config'];
         Config::from('a');
-        $this->app['config']; // report
-        app()['config']; // report
+        $this->app['config'];
+        app()['config'];
         \Config::get('app.name'); // report
         Config('app.name'); // report
         app()->get('config'); // report

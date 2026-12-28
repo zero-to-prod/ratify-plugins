@@ -1,10 +1,12 @@
 <?php
 
 use Tests\PhpStan\FixtureRuleTestCase;
-use Zerotoprod\RatifyPlugins\Reveal\RevealRule;
 
 pest()->extend(FixtureRuleTestCase::class);
 
-it('reports values opened where they should be passed on', function () {
-    $this->assertReportsMarkedLines(RevealRule::class, __DIR__.'/Fixtures/RevealRule.php');
-});
+it('reports the marked lines and nothing else', function (array $recipes, string $fixture) {
+    /** @var list<string> $recipes */
+    $this->assertRecipeReports($recipes, __DIR__."/Fixtures/$fixture");
+})->with([
+    'a value opened elsewhere' => [['sensitiveData'], 'RevealRule.php'],
+]);

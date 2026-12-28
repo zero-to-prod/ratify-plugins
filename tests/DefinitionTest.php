@@ -37,8 +37,8 @@ it('is weaker when more is left out', function (array $before, array $after) {
         ->and(new Difference($Before, $Before)->changes)->toBeEmpty();
 })->with([
     'by PHPStan' => [
-        [new PhpStan(9, ['app'], layers: Layer::class)],
-        [new PhpStan(9, ['app'], excludePaths: ['app/Models'], layers: Layer::class)],
+        [new PhpStan(9, ['app'])],
+        [new PhpStan(9, ['app'], excludePaths: ['app/Models'])],
     ],
     'by a rule' => [
         [new PhpStan(9, ['app']), new ForbiddenCode('todo', 'Remove it.', comments: '/TODO/')],
@@ -50,7 +50,7 @@ it('turns off an identifier of PHPStan where it is exempt', function () {
     $Ratify = definitionWith([
         new Exempt([Layer::models, 'app/Helpers/Money.php'], from: 'property.uninitializedReadonly', because: 'A test.'),
         new Exempt('app/Rules', from: 'return.type', because: 'A test.', mayChangeNothing: true),
-        new PhpStan(9, ['app'], layers: Layer::class),
+        new PhpStan(9, ['app']),
     ]);
     $root = $Ratify->root;
 
@@ -59,12 +59,6 @@ it('turns off an identifier of PHPStan where it is exempt', function () {
         ['identifier' => 'property.uninitializedReadonly', 'path' => "$root/app/Helpers/Money.php"],
         ['identifier' => 'return.type', 'path' => "$root/app/Rules/*", 'reportUnmatched' => false],
     ]);
-});
-
-it('refuses a layer without a folder', function () {
-    $Ratify = new Ratify(Project::root(), [new PhpStan(9, ['src'], layers: Layer::class)], ['Acme\Fixture' => 'src']);
-
-    expect(fn () => $Ratify->tool(PhpStan::class)->config($Ratify))->toThrow(InvalidArgumentException::class, 'and there is no such folder.');
 });
 
 it('leaves a Rule its name, and takes its exemption for none of its tools', function () {

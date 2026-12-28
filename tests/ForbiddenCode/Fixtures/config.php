@@ -9,6 +9,6 @@ function read(object $app): void
     config('app.name'); // report
     Config::get('app.name'); // report
     app('config'); // report
-    $app['config']; // report
+    $app['config'];
     app('cache');
 }

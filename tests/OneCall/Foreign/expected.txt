@@ -1,0 +1,1 @@
+Gateways/Eu/Mail/Requests/ApiCallRule.php:8 shop.apiCall

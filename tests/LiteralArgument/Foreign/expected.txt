@@ -1,4 +1,0 @@
-Presentation/Endpoints/RoutePath.php:13 shop.routePathLiteral
-tests/RequestPath.php:12 shop.requestPathLiteral
-Presentation/Endpoints/RequestPattern.php:12 shop.requestPatternLiteral
-Presentation/Endpoints/LogChannel.php:12 shop.logChannel

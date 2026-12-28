@@ -1,5 +1,5 @@
-Persistence/Commands/QueryRule.php:9 shop.databaseQuery
-Persistence/Queries/QueryRule.php:11 shop.databaseQuery
+Persistence/Commands/QueryRule.php:9 shop.databaseWrites
+Persistence/Queries/QueryRule.php:11 shop.databaseReadWrites
 Domain/UseCases/StoreAccessRule.php:15 shop.notesOutsideStorage
 Domain/UseCases/StoreAccessRule.php:16 shop.notesOutsideStorage
 Domain/UseCases/StoreAccessRule.php:17 shop.notesOutsideStorage
@@ -10,5 +10,4 @@ State/Remembered/Commands/StoresValue.php:12 shop.cacheValue
 State/Notes/Queries/StoreKeyRule.php:11 shop.notesKey
 State/Visit/Queries/StoreKeyRule.php:11 shop.sessionKey
 tests/StoreKeyRule.php:14 shop.cacheKey
-State/Notes/Commands/QueryRule.php:8 shop.notesQuery
 State/Notes/Queries/QueryRule.php:12 shop.notesQuery

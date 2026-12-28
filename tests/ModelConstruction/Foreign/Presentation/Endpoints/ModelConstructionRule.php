@@ -13,7 +13,7 @@ final readonly class ModelConstructionRule
     public function violation(Request $Request): void
     {
         PlaceOrder::from([]);
-        $Locale = Locale::from($Request->header());
+        Locale::from([]);
         new Order;
     }
 

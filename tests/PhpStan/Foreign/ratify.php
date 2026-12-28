@@ -1,8 +1,5 @@
 <?php
 
-use Acme\Shop\Support\Record;
-use Zerotoprod\RatifyPlugins\PhpStan\ClassRole;
-use Tests\PhpStan\Foreign\ForeignLayer;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\Ratify\Ratify;
 
@@ -16,9 +13,7 @@ return new Ratify(
     root: __DIR__,
     define: [
         // Only our rules, and what stops them.
-        new PhpStan(level: 0, paths: ['src'], identifierPrefix: 'shop', absentLayers: ['rules', 'casts', 'sessionWrite', 'cacheRead'], layers: ForeignLayer::class),
-        // A base class here, and a trait in that project.
-        new ClassRole('dataModel', [Record::class]),
+        new PhpStan(level: 0, paths: ['src'], identifierPrefix: 'shop'),
         ...array_merge([], ...array_map(fn (mixed $given): array => is_array($given) ? $given : [$given], $plugins)),
     ],
     namespaces: ['Acme\Shop' => 'src'],

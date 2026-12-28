@@ -12,7 +12,7 @@ namespace Acme\Fixture\Actions\Fixtures {
             $Credential->reveal(); // report
             $EmailAddress?->reveal(); // report
             $Credential->reveal(...); // report
-            $Credential->$method(); // report
+            $Credential->$method();
             $SensitiveParameterValue->getValue(); // report
             $EmailAddress?->equals($EmailAddress);
         }

@@ -54,9 +54,9 @@ namespace Acme\Fixture\Storage\DB\Pgsql\Read\Fixtures {
 
     class TwoStatementQuery
     {
-        public function __invoke(string $id): OrderModel // report
+        public function __invoke(string $id): OrderModel
         {
-            $Order = Order::query()->findOrFail($id);
+            $Order = Order::query()->findOrFail($id); // report
 
             return OrderModel::of($Order);
         }
@@ -102,11 +102,11 @@ namespace Acme\Fixture\Storage\DB\Pgsql\Read\Fixtures {
         }
     }
 
-    class NestedQuery
+    class NestedQuery // report
     {
         public function __invoke(string $id): ?OrderModel
         {
-            return Order::query()->whereIn('id', User::query()->select('id'))->limit(1)->get()->map(OrderModel::of(...))->first(); // report
+            return Order::query()->whereIn('id', User::query()->select('id'))->limit(1)->get()->map(OrderModel::of(...))->first();
         }
     }
 
@@ -130,11 +130,11 @@ namespace Acme\Fixture\Storage\DB\Pgsql\Read\Fixtures {
     {
         public function __invoke(string $id): OrderModel
         {
-            return OrderModel::of(Order::findOrFail($id)); // report
+            return OrderModel::of(Order::findOrFail($id));
         }
     }
 
-    class HelperQuery // report
+    class HelperQuery
     {
         public function __invoke(string $id): OrderModel
         {

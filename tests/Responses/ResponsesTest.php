@@ -1,37 +1,24 @@
 <?php
 
 use Tests\PhpStan\FixtureRuleTestCase;
-use Zerotoprod\RatifyPlugins\PhpStan\Boundaries;
-use Zerotoprod\RatifyPlugins\PhpStan\PlacedRule;
-use Zerotoprod\RatifyPlugins\PhpStan\Places;
-use Zerotoprod\RatifyPlugins\Responses\ResponseBodyRule;
-use Zerotoprod\RatifyPlugins\Responses\Responses;
+use Zerotoprod\RatifyPlugins\CallArgument\CallArgumentRule;
+use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCallRule;
+use Zerotoprod\RatifyPlugins\Laravel\Responses\Responses;
+use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
+use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 pest()->extend(FixtureRuleTestCase::class);
 
-it('reports a body without a model', function () {
-    $this->assertReportsMarkedLines(ResponseBodyRule::class, __DIR__.'/Fixtures/ResponseBodyRule.php');
+it('reports the marked lines and nothing else', function (string $fixture) {
+    $this->assertRecipeReports(['responses', 'pageProps'], __DIR__."/Fixtures/$fixture");
+})->with(['ResponseBodyRule.php', 'ResponseBodyRule-elsewhere.php', 'headers.php']);
+
+it('checks no body without a place for its model, and no headers when told to', function () {
+    $rules = fn (Responses $Responses): array => array_map(
+        fn (PhpStanRule $PhpStanRule): string => $PhpStanRule->key(),
+        broughtBy([new PhpStan(9, ['app']), $Responses])->all(PhpStanRule::class),
+    );
+
+    expect($rules(new Responses(in: ['routes/'], models: [])))->toBe([CallArgumentRule::class.':responseHeaders', ForbiddenCallRule::class.':addedHeaders'])
+        ->and($rules(new Responses(in: ['routes/'], models: ['Acme'], headers: false)))->toBe([CallArgumentRule::class.':jsonBody', CallArgumentRule::class.':responseBody']);
 });
-
-it('reports a route file', function () {
-    $Places = new Places(root: __DIR__);
-    $Check = new ResponseBodyRule(new Boundaries(FixtureRuleTestCase::createReflectionProvider()), checks: ['arrayReturn', 'untypedBody', 'looseHeaders']);
-
-    $this->assertReportsMarkedLines(new PlacedRule($Places, $Check, in: ['Fixtures/routes']), __DIR__.'/Fixtures/routes/ResponseBodyRule.php');
-});
-
-it('leaves other files without a namespace alone', function () {
-    $this->assertReportsMarkedLines(ResponseBodyRule::class, __DIR__.'/Fixtures/ResponseBodyRule-elsewhere.php');
-});
-
-it('refuses what would report less', function (Closure $build, string $message) {
-    expect($build)->toThrow(InvalidArgumentException::class, $message);
-})->with([
-    'nowhere to look' => [fn () => new Responses(in: [], models: ['responses'], props: ['props'])->define(), 'ResponseBodyRule is about nowhere.'],
-    'nowhere for props' => [fn () => new Responses(in: ['controllers'], models: ['responses'], props: []), 'There is nowhere for the props'],
-    'no checks' => [fn () => new Responses(in: ['controllers'], models: ['responses'], props: ['props'], checks: []), 'There are no checks.'],
-    'a misspelled check' => [
-        fn () => new Responses(in: ['controllers'], models: ['responses'], props: ['props'], checks: ['untypedBody', 'arrayRetrun']),
-        'arrayRetrun is among the checks, which are arrayReturn, untypedBody, looseHeaders.',
-    ],
-]);

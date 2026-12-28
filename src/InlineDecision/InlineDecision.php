@@ -4,41 +4,41 @@ namespace Zerotoprod\RatifyPlugins\InlineDecision;
 
 use BackedEnum;
 use DateTimeInterface;
-use Illuminate\Support\Str;
-use Illuminate\Support\Stringable;
 use Zerotoprod\Ratify\Preset;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
-/** Actions and controllers branch on answers, and leave working them out to a class that decides. */
+/** A condition here is an answer, not a calculation. It leaves working one out to a class that decides. */
 final readonly class InlineDecision implements Preset
 {
-    /** Functions that branch on their first argument. */
-    private const array branching = ['abort_if', 'abort_unless', 'throw_if', 'throw_unless'];
-
     /** Classes whose methods work out an answer from plain data, as a function does. */
-    private const array computing = [DateTimeInterface::class, Str::class, Stringable::class];
+    public const array computing = [DateTimeInterface::class];
 
     /**
-     * @param  string|null  $tip  what to ask instead
-     * @param  list<BackedEnum|string>  $in  where decisions are not made, for a project where it is not these layers
-     * @param  list<string>  $allowedFunctions  that only ask, such as is_null
-     * @param  list<string>  $alsoBranching  more functions that branch on their first argument
-     * @param  list<class-string>  $alsoComputing  more classes whose methods work out an answer
+     * @param  list<BackedEnum|string>  $in  where decisions are not made, as namespaces, classes or paths
+     * @param  string  $message  what to do instead
+     * @param  list<string>  $asking  functions that only ask, such as is_null
+     * @param  list<string>  $branching  functions that branch on their first argument
+     * @param  list<class-string>  $computing  classes whose methods work out an answer
+     * @param  list<BackedEnum|string>  $except  places it is not about
+     * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
      */
     public function __construct(
-        private ?string $tip = null,
-        private array $in = ['actions', 'controllers'],
-        private array $allowedFunctions = [],
-        private array $alsoBranching = [],
-        private array $alsoComputing = [],
+        private array $in,
+        private string $message = 'Move it to a class that decides.',
+        private array $asking = [],
+        private array $branching = [],
+        private array $computing = self::computing,
+        private array $except = [],
+        private array $mayMatchNothing = [],
     ) {}
 
     public function define(): array
     {
         return [new PhpStanRule(InlineDecisionRule::class, [
-            'branching' => [...self::branching, ...$this->alsoBranching],
-            'computing' => [...self::computing, ...$this->alsoComputing],
-            'allowedFunctions' => $this->allowedFunctions,
-        ], in: $this->in, tip: $this->tip)];
+            'message' => $this->message,
+            'asking' => $this->asking,
+            'branching' => $this->branching,
+            'computing' => $this->computing,
+        ], in: $this->in, except: $this->except, mayMatchNothing: $this->mayMatchNothing)];
     }
 }

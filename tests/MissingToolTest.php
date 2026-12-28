@@ -47,8 +47,8 @@ it('loads without a tool that it does not register', function (array $missing, s
     /** @var list<string> $missing */
     expect(loadsWithout($missing, $definition))->toBe('loaded');
 })->with([
-    'PHPStan' => [['PHPStan\\', 'Larastan\\'], definitionOf('PestArch\PestArch', "Rector\Rector(['app'])", "Pint\Pint('laravel')", 'NoDebuggingCalls\NoDebuggingCalls')],
-    'Rector' => [['Rector\\'], definitionOf('PestArch\PestArch', "PhpStan\PhpStan(9, ['app'], absentLayers: ['integrations'])", "Pint\Pint('laravel')", "ConfigIsInjected\ConfigIsInjected([], views: 'resources/views')")],
+    'PHPStan' => [['PHPStan\\', 'Larastan\\'], definitionOf('PestArch\PestArch', "Rector\Rector(['app'])", "Pint\Pint('laravel')", "Rector\RectorRule('Rector\\Removing\\Rector\\FuncCall\\RemoveFuncCallRector', ['dd'])")],
+    'Rector' => [['Rector\\'], definitionOf('PestArch\PestArch', "PhpStan\PhpStan(9, ['app'])", "Pint\Pint('laravel')", "PestArch\ForbiddenText('configInViews', ['resources/views'], '/x/', 'No.')")],
     'Pest' => [['Pest\\', 'PHPUnit\\'], definitionOf("PhpStan\PhpStan(9, ['app'])", "Rector\Rector(['app'])", "Pint\Pint('laravel')", "ForbiddenCode\ForbiddenCode('todo', message: 'No.', comments: '/TODO/')")],
     'Pint' => [['Laravel\\Pint\\', 'PhpCsFixer\\'], definitionOf('PestArch\PestArch', "PhpStan\PhpStan(9, ['app'])", "Rector\Rector(['app'])")],
     // It registers a plugin of each kind, and names many of the classes of these.

@@ -1,33 +1,39 @@
 <?php
 
 use Acme\Fixture\Attributes\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Tests\PhpStan\FixtureRuleTestCase;
-use Zerotoprod\RatifyPlugins\ColumnString\ColumnString;
-use Zerotoprod\RatifyPlugins\ColumnString\ColumnStringRule;
-use Zerotoprod\RatifyPlugins\ColumnString\EnumDiscovery;
-use Zerotoprod\RatifyPlugins\PhpStan\Boundaries;
+use Zerotoprod\RatifyPlugins\Laravel\ColumnString\ColumnString;
+use Zerotoprod\RatifyPlugins\Laravel\ColumnString\ColumnStringRule;
+use Zerotoprod\RatifyPlugins\Laravel\ColumnString\EnumDiscovery;
 use Zerotoprod\RatifyPlugins\PhpStan\Places;
+use Zerotoprod\RatifyPlugins\PhpStan\Reflection;
 
 pest()->extend(FixtureRuleTestCase::class);
 
 it('reports strings that name a column', function () {
-    $this->assertReportsMarkedLines(ColumnStringRule::class, __DIR__.'/Fixtures/ColumnStringRule.php');
+    $this->assertRecipeReports('columnString', __DIR__.'/Fixtures/ColumnStringRule.php');
 });
 
 it('rewrites what has one rewrite', function () {
-    $this->useRule(ColumnStringRule::class);
+    $this->useRecipes('columnString');
     $this->fix(__DIR__.'/Fixtures/ColumnStringRule-fix.php', __DIR__.'/Fixtures/ColumnStringRule-fix.php.fixed');
 });
 
-it('knows the enum of a table by what its attribute says', function () {
+it('knows the enum of a table by its name, without an attribute', function () {
     $ReflectionProvider = FixtureRuleTestCase::createReflectionProvider();
-    $Places = new Places([], FixtureRuleTestCase::root());
-    $EnumDiscovery = new EnumDiscovery($ReflectionProvider, $Places, ['app/Sources/*/*.php'], Table::class);
+    $EnumDiscovery = new EnumDiscovery($ReflectionProvider, new Places(FixtureRuleTestCase::root()), ['app/Sources/*/*.php']);
 
-    $this->useRule(new ColumnStringRule(new Boundaries($ReflectionProvider, $Places, ['persistence' => [Model::class, Builder::class]]), $ReflectionProvider, $EnumDiscovery, 'attribute', []));
+    $this->useRule(new ColumnStringRule(new Reflection($ReflectionProvider), $ReflectionProvider, $EnumDiscovery, []));
     $this->fix(__DIR__.'/Fixtures/ColumnStringRule-fix.php', __DIR__.'/Fixtures/ColumnStringRule-fix.php.fixed');
+});
+
+// PHPStan reads a class that PHP cannot load from its file, which its tests do not, so the lookup is asked by itself.
+it('writes no case for a model that PHP cannot load', function () {
+    $ReflectionProvider = FixtureRuleTestCase::createReflectionProvider();
+    $EnumDiscovery = new EnumDiscovery($ReflectionProvider, new Places(FixtureRuleTestCase::root()), ['app/Sources/*/*.php']);
+    $Rule = new ColumnStringRule(new Reflection($ReflectionProvider), $ReflectionProvider, $EnumDiscovery, []);
+
+    expect(new ReflectionMethod($Rule, 'caseOf')->invoke($Rule, 'Acme\Fixture\Models\Unloadable', 'email'))->toBeNull();
 });
 
 it('leaves out an enum that cannot be loaded', function () {
@@ -36,7 +42,7 @@ it('leaves out an enum that cannot be loaded', function () {
     file_put_contents("$folder/Lost.php", "<?php\n\nnamespace Acme\Lost;\n\nenum Lost: string {}\n");
 
     try {
-        expect(fn () => new EnumDiscovery(FixtureRuleTestCase::createReflectionProvider(), new Places([], $folder), ['*.php']))
+        expect(fn () => new EnumDiscovery(FixtureRuleTestCase::createReflectionProvider(), new Places($folder), ['*.php']))
             ->toThrow(InvalidArgumentException::class, 'There is no enum in *.php');
     } finally {
         unlink("$folder/Lost.php");
@@ -49,7 +55,7 @@ it('refuses to look for what is not there', function (array $paths, ?string $att
      * @var list<string> $paths
      * @var class-string|null $attribute
      */
-    expect(fn () => new EnumDiscovery(FixtureRuleTestCase::createReflectionProvider(), new Places([], FixtureRuleTestCase::root()), $paths, $attribute))
+    expect(fn () => new EnumDiscovery(FixtureRuleTestCase::createReflectionProvider(), new Places(FixtureRuleTestCase::root()), $paths, $attribute))
         ->toThrow(InvalidArgumentException::class, $message);
 })->with([
     'a path' => [['app/Missing/*.php'], null, 'There are no files in app/Missing/*.php.'],
@@ -58,9 +64,6 @@ it('refuses to look for what is not there', function (array $paths, ?string $att
     'enums without the attribute' => [['app/Sources/Mail/*.php'], Table::class, 'There is no enum with #[Acme\Fixture\Attributes\Table] in app/Sources/Mail/*.php'],
 ]);
 
-it('refuses what would find less', function (Closure $build, string $message) {
-    expect($build)->toThrow(InvalidArgumentException::class, $message);
-})->with([
-    'no paths' => [fn () => new ColumnString(paths: []), 'There are no paths'],
-    'a table name' => [fn () => new ColumnString(paths: ['app/Sources/*/*.php'], tableName: 'snake'), 'tableName is snake, which is none of studly, singularStudly, attribute.'],
-]);
+it('refuses what would find less', function () {
+    new ColumnString(paths: []);
+})->throws(InvalidArgumentException::class, 'There are no paths');

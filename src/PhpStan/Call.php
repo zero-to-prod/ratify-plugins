@@ -3,8 +3,6 @@
 namespace Zerotoprod\RatifyPlugins\PhpStan;
 
 use PhpParser\Node;
-use PhpParser\Node\Arg;
-use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -62,6 +60,32 @@ final readonly class Call
         return null;
     }
 
+    /**
+     * The calls on whose results this one is made, through any methods, properties and elements, the nearest first.
+     *
+     * @return list<self>
+     */
+    public function receivers(): array
+    {
+        $receivers = [];
+        $Expr = $this->on;
+
+        while ($Expr instanceof Expr) {
+            $Call = self::of($Expr, $this->Scope);
+
+            if ($Call !== null) {
+                $receivers[] = $Call;
+                $Expr = $Call->on;
+            } else {
+                $Expr = $Expr instanceof Expr\PropertyFetch || $Expr instanceof Expr\NullsafePropertyFetch || $Expr instanceof Expr\ArrayDimFetch || $Expr instanceof Expr\StaticPropertyFetch
+                    ? ($Expr instanceof Expr\StaticPropertyFetch ? null : $Expr->var)
+                    : null;
+            }
+        }
+
+        return $receivers;
+    }
+
     /** Whether the function or method is one of these, written in any case. */
     public function is(string ...$names): bool
     {
@@ -84,33 +108,6 @@ final readonly class Call
         return $this->Type()?->getObjectClassNames() ?? [];
     }
 
-    /** Whether it may be made on one of these or a class of theirs. A facade is also known by its global alias. */
-    public function isOn(string ...$classes): bool
-    {
-        return array_any($this->classes(), fn (string $on): bool => array_any(
-            $classes,
-            fn (string $class): bool => ($this->on instanceof Name && Syntax::isFacade($on, $class)) || new ObjectType($class)->isSuperTypeOf(new ObjectType($on))->yes(),
-        ));
-    }
-
-    /**
-     * Whether it is one of these: a function by its name, and methods by their class, as names() takes them.
-     *
-     * `*` is every method but not `new`, which has to be written as `__construct`, as making a thing is not yet using it.
-     *
-     * `['session', Request::class => ['session', 'getSession'], Session::class => ['*']]`
-     *
-     * @param  array<int|string, string|list<string>>  $calls
-     */
-    public function isOneOf(array $calls): bool
-    {
-        return array_any($calls, fn (string|array $names, int|string $class): bool => is_int($class)
-            ? $this->on === null && $this->is(...(array) $names)
-            : $this->on !== null
-                && self::names($this->Node instanceof Expr\New_ ? array_diff((array) $names, ['*']) : (array) $names, (string) $this->name)
-                && $this->isOn($class));
-    }
-
     /** The argument at the position, or with one of the names. */
     public function argument(int $position, string ...$names): ?Expr
     {
@@ -124,62 +121,24 @@ final readonly class Call
     }
 
     /**
-     * What it gives to the argument that some calls take, or null when it is none of them.
-     *
-     * A function has the position of the argument, and a class has one for each method: `['inertia' => 1, Inertia::class => ['render' => 1]]`.
-     * With null it is any argument. With `values` it is what an array holds that is written first, as in `session([key => value])`, and a
-     * position takes such an array as well, as in `put([key => value])`.
-     *
-     * @param  array<string, int|'values'|null|array<string, int|'values'|null>>  $calls
-     * @param  list<string>  $names  of the argument, for a call that gives it by name
-     * @return list<Expr>|null
-     */
-    public function given(array $calls, array $names): ?array
-    {
-        foreach ($calls as $on => $positions) {
-            foreach (is_array($positions) ? $positions : [$on => $positions] as $name => $position) {
-                if ($this->isOneOf(is_array($positions) ? [$on => [$name]] : [$name])) {
-                    return $this->givenAt($position, $names);
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param  int|'values'|null  $position
-     * @param  list<string>  $names
-     * @return list<Expr>
-     */
-    private function givenAt(int|string|null $position, array $names): array
-    {
-        if ($position === null) {
-            return array_values(array_map(fn (Arg $Arg): Expr => $Arg->value, Syntax::args($this->Node)));
-        }
-
-        $First = $position === 0 ? null : $this->argument(0);
-
-        if ($First instanceof Expr\Array_) {
-            return array_values(array_map(fn (ArrayItem $ArrayItem): Expr => $ArrayItem->value, $First->items));
-        }
-
-        $Given = is_int($position) ? $this->argument($position, ...$names) : null;
-
-        return $Given === null ? [] : [$Given];
-    }
-
-    /**
      * Whether the names list the method, in any case. `with*` lists each that begins so, and `!withCookie` takes one out.
      *
      * @param  array<string>  $names
      */
     public static function names(array $names, string $method): bool
     {
-        $matches = fn (string $name): bool => fnmatch(strtolower(ltrim($name, '!')), strtolower($method));
-        $isExcluded = fn (string $name): bool => str_starts_with($name, '!');
+        return self::lists($names, $method) && ! self::excludes($names, $method);
+    }
 
-        return array_any($names, fn (string $name): bool => ! $isExcluded($name) && $matches($name))
-            && ! array_any($names, fn (string $name): bool => $isExcluded($name) && $matches($name));
+    /** @param  array<string>  $names */
+    public static function lists(array $names, string $method): bool
+    {
+        return array_any($names, fn (string $name): bool => ! str_starts_with($name, '!') && fnmatch(strtolower($name), strtolower($method)));
+    }
+
+    /** @param  array<string>  $names */
+    public static function excludes(array $names, string $method): bool
+    {
+        return array_any($names, fn (string $name): bool => str_starts_with($name, '!') && fnmatch(strtolower(substr($name, 1)), strtolower($method)));
     }
 }

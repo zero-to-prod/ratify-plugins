@@ -10,21 +10,42 @@ use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
 /** The plugins, for the tests that hold every plugin to something. */
 final readonly class PluginFolders
 {
-    /** @return array<string, string> the folder of each plugin, by its name */
+    /** @return array<string, string> the folder of each plugin, by its name. Those of Laravel are a folder below */
     public static function all(): array
     {
-        $folders = glob(dirname(__DIR__).'/src/*', GLOB_ONLYDIR) ?: [];
+        $src = dirname(__DIR__).'/src';
+        $folders = array_filter(
+            [...glob("$src/*", GLOB_ONLYDIR) ?: [], ...glob("$src/Laravel/*", GLOB_ONLYDIR) ?: []],
+            fn (string $folder): bool => basename($folder) !== 'Laravel',
+        );
 
-        return array_combine(array_map(basename(...), $folders), $folders);
+        return array_combine(array_map(fn (string $folder): string => str_replace('/', '\\', substr($folder, strlen($src) + 1)), $folders), $folders);
     }
 
-    /** @return array<string, string> the folder of what is planted for each plugin that has one, by its name */
+    /** @return list<class-string> what a definition registers of each, for which its folder is named */
+    public static function classes(): array
+    {
+        /** @var list<class-string> */
+        return array_map(self::classOf(...), array_keys(self::all()));
+    }
+
+    public static function classOf(string $name): string
+    {
+        $parts = explode('\\', $name);
+
+        return "Zerotoprod\\RatifyPlugins\\$name\\".end($parts);
+    }
+
+    /**
+     * What is planted, for a plugin or for recipes, by the name of the folder of the tests.
+     *
+     * @return array<string, string>
+     */
     public static function planted(): array
     {
-        $names = array_keys(self::all());
-        $folders = array_combine($names, array_map(fn (string $name): string => __DIR__."/$name/Foreign", $names));
+        $folders = array_map(dirname(...), glob(__DIR__.'/*/Foreign/plugin.php') ?: []);
 
-        return array_filter($folders, fn (string $folder): bool => is_file("$folder/plugin.php"));
+        return array_combine(array_map(fn (string $folder): string => basename(dirname($folder)), $folders), $folders);
     }
 
     /**
@@ -42,7 +63,7 @@ final readonly class PluginFolders
                 $class = "Zerotoprod\\RatifyPlugins\\$plugin\\".basename($file, '.php');
 
                 if ((is_subclass_of($class, FileCheck::class) || is_subclass_of($class, NodeCheck::class) || is_subclass_of($class, RectorInterface::class)) && ! new ReflectionClass($class)->isAbstract()) {
-                    $rules[$class] = $plugin;
+                    $rules[$class] = basename(str_replace('\\', '/', $plugin));
                 }
             }
         }

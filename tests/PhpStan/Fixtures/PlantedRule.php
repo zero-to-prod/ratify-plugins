@@ -16,7 +16,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
  */
 final readonly class PlantedRule implements NodeCheck
 {
-    /** @param  list<string>  $layers */
+    /** @param  list<string>  $layers  the values of cases */
     public function __construct(private PlantedNames $PlantedNames, private string $message, private array $layers, private string $name = 'strlen') {}
 
     public function getNodeType(): string

@@ -2,15 +2,16 @@
 
 use Acme\Values\FolderNameValue;
 use Rector\Config\RectorConfig;
+use Zerotoprod\RatifyPlugins\ReplaceFuncCall\Replacement;
 use Zerotoprod\RatifyPlugins\ReplaceFuncCall\ReplaceFuncCallWithStaticCallRector;
 
 return RectorConfig::configure()->withConfiguredRule(ReplaceFuncCallWithStaticCallRector::class, [
     ReplaceFuncCallWithStaticCallRector::REPLACEMENTS => [
-        ['function' => 'str_ends_with', 'where' => ['needle' => '/'], 'class' => FolderNameValue::class, 'method' => 'matches', 'pass' => ['haystack']],
-        ['function' => 'str_ends_with', 'where' => ['needle' => '#'], 'class' => 'Vendor\Anchor', 'method' => 'isEmpty'],
+        new Replacement('str_ends_with', FolderNameValue::class, 'matches', ['needle' => '/'], ['haystack']),
+        new Replacement('str_ends_with', 'Vendor\Anchor', 'isEmpty', ['needle' => '#']),
         // No `where` and no `pass`: every call, with what it was given.
-        ['function' => 'json_encode', 'class' => 'Vendor\Json', 'method' => 'encode'],
-        ['function' => 'in_array', 'where' => ['strict' => true], 'class' => 'Vendor\Lists', 'method' => 'has', 'pass' => ['haystack', 'needle']],
-        ['function' => 'round', 'where' => ['precision' => -2], 'class' => 'Vendor\Money', 'method' => 'hundreds'],
+        new Replacement('json_encode', 'Vendor\Json', 'encode'),
+        new Replacement('in_array', 'Vendor\Lists', 'has', ['strict' => true], ['haystack', 'needle']),
+        new Replacement('round', 'Vendor\Money', 'hundreds', ['precision' => -2]),
     ],
 ]);

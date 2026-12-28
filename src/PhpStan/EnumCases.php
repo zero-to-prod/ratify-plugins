@@ -71,12 +71,6 @@ final readonly class EnumCases
         return count($found) === 1 ? $found[0] : null;
     }
 
-    /** The enums by their short names, for a message: `Web or Api`. */
-    public function describe(): string
-    {
-        return implode(' or ', array_map(Syntax::basename(...), array_keys($this->enums)));
-    }
-
     private function isOfCase(Node $Node): bool
     {
         return $Node instanceof Expr\ClassConstFetch && $Node->class instanceof Name && array_key_exists($Node->class->toString(), $this->enums);

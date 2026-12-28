@@ -1,5 +1,6 @@
 <?php
 
+use Acme\Fixture\Helpers\Money;
 use Pest\Rector\Set\PestSetList;
 use Rector\TypeDeclaration\Rector\FunctionLike\AddClosureParamTypeFromIterableMethodCallRector;
 use Symfony\Component\Process\Process;
@@ -26,6 +27,7 @@ use Zerotoprod\RatifyPlugins\Rector\RectorRule;
 use Zerotoprod\RatifyPlugins\Rector\RectorSet;
 use Zerotoprod\RatifyPlugins\ReplaceFuncCall\ReplaceFuncCall;
 use Zerotoprod\RatifyPlugins\ReplaceFuncCall\ReplaceFuncCallWithStaticCallRector;
+use Zerotoprod\RatifyPlugins\ReplaceFuncCall\Replacement;
 
 /**
  * What these shapes have Rector write for classes that are in these namespaces.
@@ -149,7 +151,7 @@ it('writes nothing for a class without a name', function () {
 it('configures Rector with what is asked, the rules and the sets', function () {
     $Ratify = rectorDefinition([
         new RectorRule(AddClosureParamTypeFromIterableMethodCallRector::class),
-        new ReplaceFuncCall([['function' => 'trim', 'class' => 'Acme\Fixture\Helpers\Money', 'method' => 'of']]),
+        new ReplaceFuncCall([new Replacement('trim', Money::class, 'of')]),
         new RectorSet(PestSetList::CODING_STYLE),
     ]);
     $Rector = $Ratify->tool(Rector::class);

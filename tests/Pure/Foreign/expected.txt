@@ -1,0 +1,4 @@
+Domain/Checks/ImpureNounRule.php:11 shop.pure
+Domain/Checks/ImpureNounRule.php:12 shop.pure
+Domain/Checks/ImpureNounRule.php:13 shop.pure
+Support/ImpureNounRule.php:10 shop.pure

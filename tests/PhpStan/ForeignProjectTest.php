@@ -8,21 +8,17 @@ use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PhpStan\FileCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
-use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
 // Foreign/ is a project with other namespaces, folders and names. It shows that a rule works from its configuration alone.
 // Its ratify.php takes each plugin from the `Foreign/plugin.php` of its folder, beside what is planted for it.
 
-/** @return list<Preset> each without options. One that cannot be without them has nothing to be on for */
+/** @return list<Preset> each plugin that needs no option. One that cannot be without them has nothing to be on for */
 function barePlugins(): array
 {
     $plugins = [];
 
-    foreach (array_keys(PluginFolders::planted()) as $name) {
-        $class = "Zerotoprod\\RatifyPlugins\\$name\\$name";
-        assert(is_subclass_of($class, Preset::class));
-
-        if ((new ReflectionClass($class)->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0) {
+    foreach (PluginFolders::classes() as $class) {
+        if (is_subclass_of($class, Preset::class) && (new ReflectionClass($class)->getConstructor()?->getNumberOfRequiredParameters() ?? 0) === 0) {
             $plugins[] = new $class;
         }
     }
@@ -33,10 +29,7 @@ function barePlugins(): array
 /** @param  list<Preset>  $plugins */
 function bareDefinition(array $plugins): Ratify
 {
-    $define = fn (PhpStan $PhpStan): Ratify => new Ratify(__DIR__.'/Foreign', [$PhpStan, ...$plugins], ['Acme\Shop' => 'src']);
-    $asked = array_values(array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $define(new PhpStan(0, []))->all(PhpStanRule::class)))));
-
-    return $define(new PhpStan(level: 0, paths: ['src'], absentLayers: $asked));
+    return new Ratify(__DIR__.'/Foreign', [new PhpStan(level: 0, paths: ['src']), ...$plugins], ['Acme\Shop' => 'src']);
 }
 
 /** @return list<string> each error as `file:line identifier` */

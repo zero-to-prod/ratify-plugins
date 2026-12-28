@@ -2,11 +2,14 @@
 
 use Acme\Shop\Presentation\Urls\Partner;
 use Acme\Shop\Presentation\Urls\Storefront;
-use Zerotoprod\RatifyPlugins\Routes\Routes;
+use Tests\PhpStan\Foreign\ForeignLayer;
+use Zerotoprod\RatifyPlugins\Laravel\Routes\Routes;
 
 return new Routes(
     enums: [Storefront::class => 'link', Partner::class => null],
-    action: 'any',
-    alsoAllowedCalls: ['middleware'],
-    alsoPatternMethods: ['fullUrlIs'],
+    controllers: [ForeignLayer::controllers],
+    closures: true,
+    methods: true,
+    calls: [...Routes::reads, 'middleware'],
+    patterns: ['is', 'fullUrlIs'],
 );

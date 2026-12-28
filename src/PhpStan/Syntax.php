@@ -7,9 +7,7 @@ use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
-use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;
 use UnitEnum;
 
@@ -36,20 +34,6 @@ final readonly class Syntax
         return new NodeFinder()->findInstanceOf($nodes, $class);
     }
 
-    /** The name of the function or method called, when it is written out. */
-    public static function called(Node $Node): ?string
-    {
-        if ($Node instanceof Expr\FuncCall) {
-            return $Node->name instanceof Name ? $Node->name->toString() : null;
-        }
-
-        if ($Node instanceof Expr\MethodCall || $Node instanceof Expr\NullsafeMethodCall || $Node instanceof Expr\StaticCall) {
-            return $Node->name instanceof Identifier ? $Node->name->toString() : null;
-        }
-
-        return null;
-    }
-
     /**
      * The arguments of a call, and none for `foo(...)`.
      *
@@ -58,17 +42,6 @@ final readonly class Syntax
     public static function args(Expr\CallLike $CallLike): array
     {
         return $CallLike->isFirstClassCallable() ? [] : $CallLike->getArgs();
-    }
-
-    /** The class a static call or `new` names. */
-    public static function className(Expr\StaticCall|Expr\New_ $Expr): ?string
-    {
-        return $Expr->class instanceof Name ? $Expr->class->toString() : null;
-    }
-
-    public static function isString(?Node $Node, string $value): bool
-    {
-        return $Node instanceof String_ && $Node->value === $value;
     }
 
     /** `Enum::case->value`, for a fix to write. */

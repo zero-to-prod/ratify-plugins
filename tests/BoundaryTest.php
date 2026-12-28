@@ -40,13 +40,14 @@ it('knows what names an application', function (string $text, bool $does) {
 /** @return class-string<Preset|Tool> what a definition registers, for which the folder is named */
 function pluginClass(string $name): string
 {
-    $class = "Zerotoprod\\RatifyPlugins\\$name\\$name";
+    $class = PluginFolders::classOf($name);
 
     return is_subclass_of($class, Preset::class) || is_subclass_of($class, Tool::class) ? $class : throw new RuntimeException("$class is not a plugin. Name the folder for the plugin that is in it.");
 }
 
 /**
- * The classes of this package that the code of a plugin names and may not. It may name its own, those of a tool and the class of another plugin.
+ * The classes of this package that the code of a plugin names and may not. It may name its own, those of a tool, the class of another
+ * plugin, the lists of calls, and what CallArgument is given.
  *
  * @param  list<string>  $tools  the names of the folders that hold one
  * @return list<string>
@@ -54,13 +55,15 @@ function pluginClass(string $name): string
 function foreignTo(string $plugin, string $code, array $tools): array
 {
     preg_match_all('/(?<![\w\\\\])\\\\?(Zerotoprod\\\\{1,2}RatifyPlugins(?:\\\\{1,2}\w+)+)/', (string) preg_replace('/^namespace .*;$/m', '', $code), $matches);
-    // A tool does not know of another.
-    $folders = in_array($plugin, $tools, true) ? $plugin : implode('|', [$plugin, ...$tools]);
+    // A tool does not know of another, or of a plugin.
+    $isTool = in_array($plugin, $tools, true);
+    $folders = implode('|', array_map(fn (string $folder): string => preg_quote($folder, '/'), $isTool ? [$plugin] : [$plugin, ...$tools]));
+    $shared = $isTool ? '' : '|(?:Laravel\\\\)?Calls$|CallArgument\\\\\w+$|(?:Laravel\\\\)?(\w+)\\\\\1$';
     $names = array_unique(array_map(fn (string $name): string => str_replace('\\\\', '\\', $name), $matches[1]));
 
     return array_values(array_filter(
         $names,
-        fn (string $name): bool => preg_match("/^Zerotoprod\\\\RatifyPlugins\\\\(?:(?:$folders)(?:\\\\|$)|(\w+)\\\\\\1$)/", $name) !== 1,
+        fn (string $name): bool => preg_match("/^Zerotoprod\\\\RatifyPlugins\\\\(?:(?:$folders)(?:\\\\|$)$shared)/", $name) !== 1,
     ));
 }
 
@@ -93,6 +96,11 @@ it('knows what a folder may name', function (string $plugin, string $name, bool 
     'a plugin that it brings' => ['Strict', 'Zerotoprod\RatifyPlugins\Reveal\Reveal', false],
     'what is in the folder of another' => ['Strict', 'Zerotoprod\RatifyPlugins\Reveal\RevealRule', true],
     'what only begins like its own' => ['Reveal', 'Zerotoprod\RatifyPlugins\RevealAll\RevealAllRule', true],
+    'a plugin of Laravel' => ['Strict', 'Zerotoprod\RatifyPlugins\Laravel\Routes\Routes', false],
+    'what is in the folder of one' => ['Strict', 'Zerotoprod\RatifyPlugins\Laravel\Routes\RoutesRule', true],
+    'the calls of Laravel' => ['Strict', 'Zerotoprod\RatifyPlugins\Laravel\Calls', false],
+    'what an argument must be' => ['Strict', 'Zerotoprod\RatifyPlugins\CallArgument\BeFrom', false],
+    'a plugin, from a tool' => ['Rector', 'Zerotoprod\RatifyPlugins\Reveal\Reveal', true],
     'another tool, from a tool' => ['PhpStan', 'Zerotoprod\RatifyPlugins\Rector\RectorRule', true],
 ]);
 

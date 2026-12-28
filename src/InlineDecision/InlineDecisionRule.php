@@ -9,10 +9,10 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
 use PHPStan\Analyser\Scope;
-use Zerotoprod\RatifyPlugins\PhpStan\Boundaries;
 use Zerotoprod\RatifyPlugins\PhpStan\Call;
 use Zerotoprod\RatifyPlugins\PhpStan\Finding;
 use Zerotoprod\RatifyPlugins\PhpStan\NodeCheck;
+use Zerotoprod\RatifyPlugins\PhpStan\Reflection;
 
 /**
  * Code branches on answers, and leaves working them out to another class.
@@ -41,15 +41,16 @@ final readonly class InlineDecisionRule implements NodeCheck
     /**
      * @internal
      *
+     * @param  list<string>  $asking  functions that only ask, such as is_null
      * @param  list<string>  $branching  functions that branch on their first argument
      * @param  list<string>  $computing  classes whose methods work out an answer from plain data, as a function does
-     * @param  list<string>  $allowedFunctions  functions that only ask, such as is_null
      */
     public function __construct(
-        private Boundaries $Boundaries,
+        private Reflection $Reflection,
+        private string $message,
+        private array $asking,
         private array $branching,
         private array $computing,
-        private array $allowedFunctions,
     ) {}
 
     public function getNodeType(): string
@@ -111,7 +112,7 @@ final readonly class InlineDecisionRule implements NodeCheck
         }
 
         if ($Expr instanceof Expr\FuncCall && $Expr->name instanceof Name) {
-            return in_array($Expr->name->toLowerString(), $this->allowedFunctions, true) ? [] : [$this->error("calls {$Expr->name->toString()}()", $Expr)];
+            return in_array($Expr->name->toLowerString(), $this->asking, true) ? [] : [$this->error("calls {$Expr->name->toString()}()", $Expr)];
         }
 
         if (($Expr instanceof Expr\Assign && ! $Scope->getType($Expr->expr)->isBoolean()->yes()) || $Expr instanceof Expr\Cast\Bool_) {
@@ -120,7 +121,7 @@ final readonly class InlineDecisionRule implements NodeCheck
         }
 
         $Call = $Expr instanceof Expr\New_ ? null : Call::of($Expr, $Scope);
-        $class = array_find($Call?->classes() ?? [], fn (string $class): bool => $this->Boundaries->isAny($class, $this->computing));
+        $class = array_find($Call?->classes() ?? [], fn (string $class): bool => $this->Reflection->isAny($class, $this->computing));
 
         return $class === null ? [] : [$this->error("calls $class", $Expr)];
     }
@@ -135,6 +136,6 @@ final readonly class InlineDecisionRule implements NodeCheck
 
     private function error(string $does, Expr $Expr): Finding
     {
-        return new Finding($Expr->getStartLine(), "This decision $does inline. Move it to a class that decides.");
+        return new Finding($Expr->getStartLine(), "This decision $does inline. $this->message");
     }
 }

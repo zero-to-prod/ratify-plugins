@@ -41,9 +41,9 @@ namespace Acme\Fixture\Storage\Session\Read\Fixtures {
 
     final readonly class TwoStatementQuery
     {
-        public function __invoke(): bool // report
+        public function __invoke(): bool
         {
-            $has = Session::has(SessionKey::pendingOrder->value);
+            $has = Session::has(SessionKey::pendingOrder->value); // report
 
             return $has;
         }
@@ -57,11 +57,11 @@ namespace Acme\Fixture\Storage\Session\Read\Fixtures {
         }
     }
 
-    final readonly class RequestQuery
+    final readonly class RequestQuery // report
     {
         public function __invoke(Request $Request): bool // report
         {
-            return $Request->hasSession(); // report
+            return $Request->hasSession();
         }
     }
 }
@@ -80,9 +80,9 @@ namespace Acme\Fixture\Storage\Session\Write\Fixtures {
         }
     }
 
-    final readonly class TwoCallQuery
+    final readonly class TwoCallQuery // report
     {
-        public function __invoke(): void // report
+        public function __invoke(): void
         {
             Session::invalidate();
             Session::regenerateToken();
@@ -105,7 +105,7 @@ namespace Acme\Fixture\Storage\Session\Write\Fixtures {
         }
     }
 
-    final readonly class ExtraMethodQuery // report
+    final readonly class ExtraMethodQuery
     {
         public function __invoke(): void
         {

@@ -1,0 +1,6 @@
+Domain/Billing/AdapterOutsideActionRule.php:11 shop.outside
+Domain/Billing/AdapterOutsideActionRule.php:12 shop.outside
+Domain/UseCases/AdapterOutsideActionRule.php:14 shop.http
+Domain/UseCases/AdapterOutsideActionRule.php:15 shop.http
+Domain/UseCases/AdapterOutsideActionRule.php:16 shop.query
+Domain/Billing/LoadedRelationRule.php:11 shop.loadedRelation

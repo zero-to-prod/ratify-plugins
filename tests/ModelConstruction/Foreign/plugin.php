@@ -1,24 +1,14 @@
 <?php
 
-use Zerotoprod\RatifyPlugins\ModelConstruction\ModelConstruction;
+use Illuminate\Http\Request;
 use Tests\PhpStan\Foreign\ForeignLayer;
+use Zerotoprod\RatifyPlugins\CallArgument\BeResultOf;
+use Zerotoprod\RatifyPlugins\CallArgument\CallArgument;
+use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 
+// The recipe for building a model.
 return [
-    new ModelConstruction(
-        'input',
-        layer: ForeignLayer::requests,
-        builders: ['from'],
-        argument: 'never',
-        except: [ForeignLayer::requests],
-        message: 'Input is filled in by the framework.',
-    ),
-    new ModelConstruction(
-        'headerInput',
-        layer: ForeignLayer::headers,
-        builders: ['from'],
-        argument: 'requestHeaders',
-        variable: 'camelCase',
-        message: 'Write $locale = Locale::from($request->header());',
-    ),
-    new ModelConstruction('output', layer: ForeignLayer::responses, builders: ['from'], argument: 'any', message: 'Use from().'),
+    new ForbiddenCall('builtInput', calls: ['Acme\Shop\Presentation\Input' => ['from', '__construct']], message: 'Input is filled in by the framework.', except: [ForeignLayer::requests], identifier: 'input'),
+    new CallArgument('headerInput', calls: ['Acme\Shop\Presentation\HeaderInput' => ['from' => 0]], must: new BeResultOf([Request::class => ['header']]), message: 'Build it from $request->header().'),
+    new ForbiddenCall('output', calls: ['Acme\Shop\Presentation\Output' => ['__construct']], message: 'Use from().'),
 ];

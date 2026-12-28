@@ -6,19 +6,23 @@ use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\Expectations\BeOfKind;
+use Zerotoprod\Ratify\Expectations\BeReadonly;
+use Zerotoprod\Ratify\Expectations\ExtendNothing;
 use Zerotoprod\Ratify\Expectations\HaveSuffix;
+use Zerotoprod\Ratify\Expectations\NotUse;
 use Zerotoprod\Ratify\Expectations\OrderParametersBy;
 use Zerotoprod\Ratify\Expectations\UseOnly;
+use Zerotoprod\Ratify\Expectations\UseTraits;
 use Zerotoprod\Ratify\Kind;
+use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Not;
-use Zerotoprod\RatifyPlugins\DataModels\DataModels;
-use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
+use Zerotoprod\Ratify\Selectors\OfKind;
+use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\Rector\Rector;
-use Zerotoprod\RatifyPlugins\SensitiveData\SensitiveData;
 
 /** @return array<string, string> two classes, one of which implements Countable */
 function countingProject(string $declaration): array
@@ -62,7 +66,7 @@ it('asks all that a rule expects in its one test', function () {
 it('has no test for what only another tool checks', function () {
     $Ordered = new OrderParametersBy(['First']);
     $results = PlantedProject::results(countingProject('final'), [
-        new PestArch, new Rector(['src']), new ForbiddenFunctions('functions', ['exit']),
+        new PestArch, new Rector(['src']), new ForbiddenText('functions', ['src'], '/exit/', 'Do not.'),
         new EveryClass(new Implementing('Countable'), must: [$Ordered], because: 'So.', name: 'ordered'),
         new EveryClass(new Implementing('Countable'), must: [new BeFinal, $Ordered], because: 'So.', name: 'both'),
     ]);
@@ -118,11 +122,13 @@ it('fails for what breaks a rule that a plugin brings', function (bool $isBroken
         ],
         [
             new PestArch, new PhpStan(9, ['src']),
-            new DataModels($trait, in: ['Acme\Planted\Models']),
-            new SensitiveData(names: '/token$/', message: 'Take a value.', secrets: [$secret], sent: ['Acme\Planted\Pages']),
+            // The recipes for data models and for secrets.
+            new EveryClass(new In('Acme\Planted\Models'), must: [new BeOfKind(Kind::Class_)], because: 'So.', name: 'dataModels.kind', mayMatchNothing: true),
+            new EveryClass(new AllOf(new In('Acme\Planted\Models'), new OfKind(Kind::Class_)), must: [new BeFinal, new BeReadonly, new ExtendNothing, new UseTraits([$trait])], because: 'So.', name: 'dataModels', mayMatchNothing: true),
+            new EveryClass(new In('Acme\Planted\Pages'), must: [new NotUse([$secret])], because: 'So.', name: 'secretsNotSent', mayMatchNothing: true),
         ],
     );
     $passes = ! $isBroken;
 
-    expect($results)->toMatchArray(['dataModels.kind' => true, 'dataModels' => $passes, 'sensitiveData' => $passes]);
+    expect($results)->toMatchArray(['dataModels.kind' => true, 'dataModels' => $passes, 'secretsNotSent' => $passes]);
 })->with(['kept' => false, 'broken' => true]);

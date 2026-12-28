@@ -3,15 +3,8 @@
 namespace Zerotoprod\RatifyPlugins\PhpStan;
 
 use BackedEnum;
-use Illuminate\Database\ConnectionInterface;
-use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Http\Client\Factory;
-use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
+use JsonSerializable;
 use RuntimeException;
 use Zerotoprod\Ratify\DisabledRule;
 use Zerotoprod\Ratify\EveryClass;
@@ -21,6 +14,7 @@ use Zerotoprod\Ratify\Name;
 use Zerotoprod\Ratify\OwnsRules;
 use Zerotoprod\Ratify\Paths;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Selector;
 use Zerotoprod\Ratify\Subject;
 
 /**
@@ -30,26 +24,16 @@ use Zerotoprod\Ratify\Subject;
  */
 final readonly class PhpStan implements LooksAt, OwnsRules
 {
-    /** The classes that have a role in Laravel. Those that a project gives to the role are added. */
-    private const array classes = [
-        'http' => [Http::class, PendingRequest::class, Factory::class],
-        'persistence' => [Model::class, EloquentBuilder::class, QueryBuilder::class, Relation::class, ConnectionInterface::class],
-    ];
-
     /**
      * @param  list<string>  $paths  from the root
      * @param  list<string>  $excludePaths  from the root, besides what is planted
      * @param  string  $identifierPrefix  what the identifiers of our rules begin with
-     * @param  list<string>  $absentLayers  layers that rules ask for and the project does not have. A rule finds nothing in one, so any other that is missing is refused
-     * @param  class-string<BackedEnum>|null  $layers  the folders, by namespace, in which `<Name>` is one segment. A rule knows one by the name of its case
      */
     public function __construct(
         private int $level,
         private array $paths,
         private array $excludePaths = [],
         private string $identifierPrefix = 'app',
-        private array $absentLayers = [],
-        private ?string $layers = null,
     ) {}
 
     public function key(): string
@@ -64,21 +48,15 @@ final readonly class PhpStan implements LooksAt, OwnsRules
 
     public function settings(Ratify $Ratify): array
     {
-        $layers = [];
-
-        foreach ($this->cases() as $BackedEnum) {
-            $layers[$BackedEnum->name] = (string) $BackedEnum->value;
-        }
-
         return [
             'level' => $this->level, 'paths' => $this->paths, 'excludePaths' => new Exclusion($this->excludePaths),
-            'identifierPrefix' => $this->identifierPrefix, 'layers' => $layers, 'absentLayers' => new Exclusion($this->absentLayers),
+            'identifierPrefix' => $this->identifierPrefix,
         ];
     }
 
     public function reads(): array
     {
-        return [PhpStanRule::class, PhpStanService::class, LayerRole::class, ClassRole::class];
+        return [PhpStanRule::class, PhpStanService::class];
     }
 
     /** A rule that is on, one of its entries as `Rule:entry`, or an identifier of PHPStan's own. */
@@ -88,12 +66,6 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         return self::isIdentifier($rule) && preg_match('/^(?!arch\.)[a-z]\w*(?:\.\w+)+$/', $rule) === 1
             && ! array_any($Ratify->all(EveryClass::class), fn (EveryClass $Rule): bool => $Rule->name === $rule)
             || array_any($Ratify->all(PhpStanRule::class), fn (PhpStanRule $PhpStanRule): bool => in_array($rule, [$PhpStanRule->class, $PhpStanRule->key()], true));
-    }
-
-    /** @return list<BackedEnum> */
-    private function cases(): array
-    {
-        return $this->layers === null ? [] : $this->layers::cases();
     }
 
     /**
@@ -138,7 +110,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         ]);
     }
 
-    /** @return array<string, array<string, mixed>> the service of each check, and of the rule that places it. A rule is tagged with the class of its check, for tests */
+    /** @return array<array-key, array<string, mixed>> the service of each check, of the rule that places it, and of the objects that its options hold */
     private function rules(Ratify $Ratify, bool $exemptions): array
     {
         $exempt = [];
@@ -148,8 +120,12 @@ final readonly class PhpStan implements LooksAt, OwnsRules
             $exempt[$Off->rule][] = "$Ratify->root/$Off->path";
         }
 
+        self::assertNames($Ratify);
+
         foreach ($Ratify->all(PhpStanRule::class) as $index => $PhpStanRule) {
-            $services["check$index"] = self::service($PhpStanRule->class, $PhpStanRule->options);
+            $options = self::referred($PhpStanRule->options, "object{$index}_", $services);
+            // Referred first, as the escaping would take a reference to a service for a text.
+            $services["check$index"] = ['class' => $PhpStanRule->class, 'arguments' => $options];
             $placed = self::service(PlacedRule::class, [
                 'in' => $PhpStanRule->in,
                 'except' => [...$PhpStanRule->except, ...$exempt[$PhpStanRule->class] ?? [], ...$PhpStanRule->entry === null ? [] : $exempt[$PhpStanRule->key()] ?? []],
@@ -164,18 +140,88 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         return $services;
     }
 
+    /**
+     * The options with each object as a reference to a service that makes it again. A selector is given as a ClassMatcher of it.
+     * Every object has a service of its class, those inside others too, so that PHPStan sees when the code of one changes.
+     *
+     * @param  array<array-key, mixed>  $options
+     * @param  array<array-key, array<string, mixed>>  $services
+     * @return array<array-key, mixed>
+     */
+    private static function referred(array $options, string $prefix, array &$services): array
+    {
+        $referred = [];
+
+        foreach ($options as $key => $value) {
+            if (is_array($value)) {
+                $referred[$key] = self::referred($value, "$prefix{$key}_", $services);
+            } elseif (is_object($value) && ! $value instanceof BackedEnum) {
+                $name = (string) preg_replace('/\W/', '_', "$prefix$key");
+                self::nested($value, "{$name}_", $services);
+                $services[$name] = self::stored($value);
+
+                if ($value instanceof Selector) {
+                    $services["{$name}_matcher"] = ['class' => ClassMatcher::class, 'arguments' => ['Selector' => "@$name"], 'autowired' => false];
+                    $name = "{$name}_matcher";
+                }
+
+                $referred[$key] = "@$name";
+            } else {
+                $referred[$key] = is_string($value) && str_starts_with($value, '@') ? "@$value" : $value;
+            }
+        }
+
+        return $referred;
+    }
+
+    /** @param  array<array-key, array<string, mixed>>  $services */
+    private static function nested(object $Object, string $prefix, array &$services): void
+    {
+        $values = array_values((array) $Object);
+
+        for ($index = 0; $index < count($values); $index++) {
+            $value = $values[$index];
+
+            if (is_array($value)) {
+                array_push($values, ...array_values($value));
+            } elseif ($value instanceof JsonSerializable) {
+                $services["$prefix$index"] = self::stored($value);
+                self::nested($value, "$prefix{$index}_", $services);
+            }
+        }
+    }
+
+    /** @return array{class: string, factory: array{string, string}, arguments: array{string}, autowired: false} */
+    private static function stored(object $Object): array
+    {
+        return ['class' => $Object::class, 'factory' => [Stored::class, 'restore'], 'arguments' => [Stored::text($Object)], 'autowired' => false];
+    }
+
     /** @return list<array<string, mixed>> the services that every rule may use, and those that the rules of one plugin share */
     private function shared(Ratify $Ratify): array
     {
+        self::refuseUnknown($Ratify);
+
         return [
-            self::service(Places::class, ['layers' => $this->layers($Ratify), 'root' => $Ratify->root]),
-            self::service(Boundaries::class, ['classes' => array_merge_recursive(self::classes, self::given($Ratify)['classes'])]),
-            self::service(Signature::class, []),
+            self::service(Places::class, ['root' => $Ratify->root, 'namespaces' => array_keys($Ratify->Source->roots)]),
+            self::service(Reflection::class, []),
             ...array_map(
                 fn (PhpStanService $PhpStanService): array => self::service($PhpStanService->class, $PhpStanService->arguments),
                 $Ratify->all(PhpStanService::class),
             ),
         ];
+    }
+
+    /** @throws InvalidArgumentException when two rules have one name, by which the JSON knows them */
+    private static function assertNames(Ratify $Ratify): void
+    {
+        $classes = [];
+
+        foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
+            $name = self::basename($PhpStanRule->class);
+            isset($classes[$name]) && $classes[$name] !== $PhpStanRule->class && throw new InvalidArgumentException("$classes[$name] and $PhpStanRule->class are both named $name.");
+            $classes[$name] = $PhpStanRule->class;
+        }
     }
 
     /**
@@ -188,71 +234,16 @@ final readonly class PhpStan implements LooksAt, OwnsRules
     }
 
     /**
-     * @return array<string, list<string>> the namespaces of each layer, by its name
-     *
-     * @throws InvalidArgumentException when a case has no folder, a layer that the rules ask for is not there, as after its case is renamed,
-     *                                  or one that is said to be absent is
-     */
-    private function layers(Ratify $Ratify): array
-    {
-        self::refuseMissing($Ratify);
-        $layers = [];
-
-        foreach ($this->cases() as $BackedEnum) {
-            $Ratify->pathsOf($BackedEnum) !== []
-                || throw new InvalidArgumentException("$this->layers::$BackedEnum->name names $BackedEnum->value, and there is no such folder.");
-            $layers[$BackedEnum->name] = [(string) $BackedEnum->value];
-        }
-
-        // After the cases, as one without a folder says which case it is.
-        self::refuseUnknown($Ratify);
-
-        foreach (self::given($Ratify)['roles'] as $role => $cases) {
-            $layers[$role] = array_map(fn (BackedEnum $BackedEnum): string => (string) $BackedEnum->value, $cases);
-        }
-
-        $asked = array_unique(array_merge([], ...array_map(fn (PhpStanRule $PhpStanRule): array => $PhpStanRule->layers(), $Ratify->all(PhpStanRule::class))));
-        $wrong = array_filter($this->absentLayers, fn (string $layer): bool => isset($layers[$layer]) || ! in_array($layer, $asked, true));
-        $wrong === [] || throw new InvalidArgumentException('absentLayers has what is there, or what no rule asks for: '.implode(', ', $wrong).'.');
-        $missing = array_diff($asked, array_keys($layers), $this->absentLayers);
-        // A rule is silent about a layer that has no folder.
-        $missing === [] || throw new InvalidArgumentException('The PHPStan rules ask for layers that are neither a case nor a role: '.implode(', ', $missing).'. Name those that the project does not have in absentLayers.');
-
-        return [...$layers, ...array_fill_keys($this->absentLayers, [])];
-    }
-
-    /** @throws InvalidArgumentException when a rule is about a namespace that has no folder or class in the project. layers() refuses a layer */
-    private static function refuseMissing(Ratify $Ratify): void
-    {
-        $roots = array_keys($Ratify->Source->roots);
-
-        foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
-            foreach ($PhpStanRule->mustExist as $place) {
-                // layers() refuses a case without a folder.
-                if ($place instanceof BackedEnum || Places::isLayer($place)) {
-                    continue;
-                }
-
-                // `**` is any number of folders, which is not looked for below what comes before it.
-                $namespace = (string) preg_replace('/\\\\[^\\\\]*\*\*.*$/', '', trim($place, '\\'));
-
-                array_any($roots, fn (string $root): bool => str_starts_with("$namespace\\", "$root\\")) && $Ratify->pathsOf($namespace) !== []
-                    || throw new InvalidArgumentException("{$PhpStanRule->key()} is about $place, which is neither a layer nor a folder or class of ".implode(' or ', $roots).', so it would report nothing.');
-            }
-        }
-    }
-
-    /**
      * So that PHPStan by itself refuses a rule that is about a namespace which is not there. Ratify reports the others.
      *
-     * @throws InvalidArgumentException when a place of `in` is in a namespace of the project, and nothing has its name
+     * @throws InvalidArgumentException when a place is in a namespace of the project, and nothing has its name
      */
     private static function refuseUnknown(Ratify $Ratify): void
     {
         $roots = array_keys($Ratify->Source->roots);
 
         foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
-            foreach (array_intersect($PhpStanRule->places(), Name::all($PhpStanRule->in ?? [])) as $place) {
+            foreach ($PhpStanRule->places() as $place) {
                 if (! array_any($roots, fn (string $root): bool => str_starts_with("$place\\", "$root\\")) || $Ratify->pathsOf($place) !== []) {
                     continue;
                 }
@@ -272,43 +263,6 @@ final readonly class PhpStan implements LooksAt, OwnsRules
             'path' => "$Ratify->root/$Off->path".(str_ends_with($Off->path, '.php') ? '' : '/*'),
             ...$Off->mayChangeNothing ? ['reportUnmatched' => false] : [],
         ], array_filter($Ratify->disabledRulesFor($this), fn (DisabledRule $Off): bool => self::isIdentifier($Off->rule))));
-    }
-
-    /**
-     * What it reads, as one array for each type. The entries of a class are together.
-     *
-     *
-     * @return array{rules: array<string, array<string, mixed>>, roles: array<string, list<BackedEnum>>, classes: array<string, list<string>>}
-     *
-     * @throws InvalidArgumentException when two rules have one name, by which the JSON knows them
-     */
-    private static function given(Ratify $Ratify): array
-    {
-        [$rules, $roles, $roleClasses] = [[], [], []];
-
-        foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
-            $rules[$PhpStanRule->class] = $PhpStanRule->entry === null
-                ? $PhpStanRule->settings()
-                : [...$rules[$PhpStanRule->class] ?? [], $PhpStanRule->entry => $PhpStanRule->settings()];
-        }
-
-        $classes = [];
-
-        foreach (array_keys($rules) as $class) {
-            $name = self::basename($class);
-            isset($classes[$name]) && throw new InvalidArgumentException("$classes[$name] and $class are both named $name.");
-            $classes[$name] = $class;
-        }
-
-        foreach ($Ratify->all(LayerRole::class) as $LayerRole) {
-            $roles[$LayerRole->name] = $LayerRole->layers;
-        }
-
-        foreach ($Ratify->all(ClassRole::class) as $ClassRole) {
-            $roleClasses[$ClassRole->name] = $ClassRole->classes;
-        }
-
-        return ['rules' => $rules, 'roles' => $roles, 'classes' => $roleClasses];
     }
 
     /** One of PHPStan's own has no namespace. */

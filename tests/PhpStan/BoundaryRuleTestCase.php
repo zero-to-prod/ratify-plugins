@@ -25,7 +25,7 @@ class BoundaryRuleTestCase extends RuleTestCase
     /** @var Rule<covariant Node> */
     private Rule $Rule;
 
-    /** @var array<class-string, string> by the class that defines it. Each is loaded once, as doing it for every test takes longer than the tests */
+    /** @var array<string, string> by the class that defines it, and what else the definition depends on. Each is loaded once, as doing it for every test takes longer than the tests */
     private static array $settings = [];
 
     /** @param  FileCheck|NodeCheck<covariant Node>|Rule<covariant Node>|string  $rule  the class of a check is taken as this project configures it, and a check applies everywhere */
@@ -56,7 +56,7 @@ class BoundaryRuleTestCase extends RuleTestCase
         $root = Project::root();
 
         // Pest makes a class for each file, so the class that runs would not do.
-        $definedIn = new ReflectionMethod(static::class, 'definition')->class;
+        $definedIn = new ReflectionMethod(static::class, 'definition')->class.' '.static::cacheKey();
 
         if (! isset(self::$settings[$definedIn])) {
             $Ratify = static::definition();
@@ -65,6 +65,12 @@ class BoundaryRuleTestCase extends RuleTestCase
         }
 
         return ["$root/vendor/larastan/larastan/extension.neon", self::$settings[$definedIn]];
+    }
+
+    /** What the definition depends on beside the class. */
+    protected static function cacheKey(): string
+    {
+        return '';
     }
 
     /** Larastan boots the application, which leaves its error handlers behind. */

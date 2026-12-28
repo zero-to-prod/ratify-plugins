@@ -2,10 +2,7 @@
 
 namespace Tests\Project;
 
-/**
- * The folders of this project, for its architecture.php. The rules know a folder by the name of its case, which is that of any project that
- * is laid out as Laravel's are. A case without a folder is refused.
- */
+/** The folders of this project, as its own names for them. A case stands for its value, wherever a place is taken. */
 enum Layer: string
 {
     case app = 'Acme\Fixture';

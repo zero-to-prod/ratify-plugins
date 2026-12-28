@@ -9,7 +9,6 @@ use Tests\Project;
 use Tests\Project\Layer;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\RatifyPlugins\PhpStan\LayerRole;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanService;
@@ -23,8 +22,7 @@ class PlantedRuleTestCase extends BoundaryRuleTestCase
             dirname(__DIR__, 2),
             [
                 new Exempt('tests/PhpStan/Fixtures/Off', from: PlantedRule::class.':trim', because: 'A test.'),
-                new PhpStan(level: 0, paths: ['tests/PhpStan/Fixtures'], layers: Layer::class),
-                new LayerRole('calls', [Layer::callsRead, Layer::callsWrite]),
+                new PhpStan(level: 0, paths: ['tests/PhpStan/Fixtures']),
                 // Neon gives `@` and `%` a meaning of their own.
                 ...array_map(fn (string $name): PhpStanRule => new PhpStanRule(
                     PlantedRule::class,

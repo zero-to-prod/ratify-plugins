@@ -19,7 +19,7 @@ $answer = function (OrderResponse $OrderResponse, OrderProps $OrderProps, array 
     response()->json(); // report
     $Builder->paginate(100, ['id']);
 
-    return ['a' => 1]; // report
+    return ['a' => 1];
 };
 
 $answerer = new class
@@ -31,7 +31,7 @@ $answerer = new class
 
     public function loose(): array
     {
-        return ['a' => 1]; // report
+        return ['a' => 1];
     }
 
     public function wraps(): object

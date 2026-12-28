@@ -4,9 +4,10 @@ use Symfony\Component\Process\Process;
 use Tests\PhpStan\Fixtures\PlantedRule;
 use Zerotoprod\Ratify\Problem;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\RatifyPlugins\ModelConstruction\ModelConstruction;
+use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
+use Zerotoprod\RatifyPlugins\PhpStan\Places;
 
 // What a rule is about, which would report nothing when it is not there or not looked at.
 
@@ -56,23 +57,33 @@ it('takes a class that shares a file, and a namespace in another case', function
 
     expect(placeProblems($Ratify))->toBeEmpty()
         ->and($Ratify->tool(PhpStan::class)->config($Ratify))->toHaveKey('services');
-})->with(['Acme\Orders\Several', 'Acme\orders', 'Acme\<Module>', 'src/<Module>', 'src/**', 'Acme\**\Orders']);
+})->with(['Acme\Orders\Several', 'Acme\orders', 'Acme\<Module>', 'src/<Module>']);
 
 it('reports a place where PHPStan does not look', function () {
     expect(placeProblems(placesDefinition(['routes/'])))->toBe(['unchecked: '.PlantedRule::class.' is about routes/, where no tool that reads it looks.'])
         ->and(placeProblems(placesDefinition(['routes/'], 'src', 'routes')))->toBeEmpty();
 });
 
-it('names neither a layer, a `**` nor a whole path', function () {
-    $PhpStanRule = new PhpStanRule(PlantedRule::class, in: ['app', 'Acme\**\Read', '/tmp/one', '\Acme\Orders'], mustExist: ['app/<Name>']);
+it('names no whole path, and nothing that may match nothing', function () {
+    $PhpStanRule = new PhpStanRule(PlantedRule::class, in: ['/tmp/one', '\Acme\Orders', 'Acme\Later'], mayMatchNothing: ['Acme\Later'], mustExist: ['app/<Name>']);
 
     expect($PhpStanRule->places())->toBe(['Acme\Orders', 'app/*']);
 });
 
-it('reports a layer of ModelConstruction that is not there', function () {
+it('refuses `**`', function (Closure $make, string $message) {
+    expect($make)->toThrow(InvalidArgumentException::class, $message.' `**` is refused.');
+})->with([
+    'in `in`' => [fn () => new PhpStanRule(PlantedRule::class, in: ['src/**']), PlantedRule::class.' has src/**.'],
+    'in `except`' => [fn () => new PhpStanRule(PlantedRule::class, except: ['Acme\**\Read']), PlantedRule::class.' has Acme\**\Read.'],
+    'in `mustExist`' => [fn () => new PhpStanRule(PlantedRule::class, mustExist: ['Acme\**']), PlantedRule::class.' has Acme\**.'],
+    'in a path that a rule is given' => [fn () => new Places(root: '/root')->isIn('/root/a/b.php', 'src/**'), 'A place has /root/src/**.'],
+    'in a name that a rule is given' => [fn () => new Places()->isIn('Acme\A\Read', 'Acme\**\Read'), 'A place has Acme\**\Read.'],
+]);
+
+it('reports a place among the calls of a rule that is not there', function () {
     $Ratify = new Ratify(
         placesRoot(),
-        [new PhpStan(level: 0, paths: ['src']), new ModelConstruction('one', layer: 'Acme\Gone', builders: ['from'], argument: 'any', message: 'No.')],
+        [new PhpStan(level: 0, paths: ['src']), new ForbiddenCall('one', calls: ['Acme\Gone' => ['send'], 'Acme\Orders' => ['*']], message: 'No.')],
         ['Acme' => 'src'],
     );
 

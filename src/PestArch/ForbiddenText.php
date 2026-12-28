@@ -6,19 +6,21 @@ use InvalidArgumentException;
 use Symfony\Component\Finder\Finder;
 use Zerotoprod\Ratify\Ratify;
 
-/** Text that no PHP file of a folder has. For files that neither Pest nor PHPStan reads, such as Blade views. */
+/** Text that no file of some folders has. For files that neither Pest nor PHPStan reads, such as Blade views, Twig or JavaScript. */
 final readonly class ForbiddenText implements ArchTest
 {
     /**
      * @param  string  $name  what an exemption calls it
-     * @param  string  $in  the folder, from the root
+     * @param  list<string>  $in  the folders, from the root
      * @param  string  $pattern  a regular expression
      * @param  string  $message  what to do instead
+     * @param  string  $files  the names of the files, as a glob
      *
-     * @throws InvalidArgumentException when the pattern is not one, which would match nothing
+     * @throws InvalidArgumentException when there is no folder, or the pattern is not one, which would match nothing
      */
-    public function __construct(public string $name, public string $in, public string $pattern, public string $message)
+    public function __construct(public string $name, public array $in, public string $pattern, public string $message, public string $files = '*.php')
     {
+        $in !== [] || throw new InvalidArgumentException("$name has no folder.");
         @preg_match($pattern, '') !== false || throw new InvalidArgumentException("$name has $pattern as its pattern, which is not a regular expression.");
     }
 
@@ -29,26 +31,29 @@ final readonly class ForbiddenText implements ArchTest
 
     public function register(Ratify $Ratify): void
     {
-        $folder = "$Ratify->root/$this->in";
-        $pattern = $this->pattern;
-        $message = $this->message;
+        $folders = array_map(fn (string $folder): string => "$Ratify->root/$folder", $this->in);
+        [$pattern, $message, $names] = [$this->pattern, $this->message, $this->files];
         $ignored = $Ratify->tool(PestArch::class)->offPaths($Ratify, $this->name);
 
-        test("$this->name: $this->in has none of the text", function () use ($folder, $pattern, $message, $ignored): void {
-            $files = 0;
+        test("$this->name: ".implode(' and ', $this->in).' has none of the text', function () use ($folders, $pattern, $message, $names, $ignored): void {
             $offenders = [];
 
-            foreach (Finder::create()->files()->name('*.php')->in($folder) as $File) {
-                $files++;
-                $isIgnored = array_any($ignored, fn (string $path): bool => str_starts_with("{$File->getPathname()}/", "$path/"));
+            foreach ($folders as $folder) {
+                $files = 0;
 
-                if (! $isIgnored && preg_match($pattern, $File->getContents()) === 1) {
-                    $offenders[] = $File->getRelativePathname();
+                foreach (Finder::create()->files()->name($names)->in($folder) as $File) {
+                    $files++;
+                    $isIgnored = array_any($ignored, fn (string $path): bool => str_starts_with("{$File->getPathname()}/", "$path/"));
+
+                    if (! $isIgnored && preg_match($pattern, $File->getContents()) === 1) {
+                        $offenders[] = $File->getRelativePathname();
+                    }
                 }
+
+                expect($files)->toBeGreaterThan(0, "$folder has no files, so nothing is checked.");
             }
 
-            expect($files)->toBeGreaterThan(0, "$folder has no files, so nothing is checked.")
-                ->and($offenders)->toBeEmpty(Expectations::listed($message, $offenders));
+            expect($offenders)->toBeEmpty(Expectations::listed($message, $offenders));
         });
     }
 }

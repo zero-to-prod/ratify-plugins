@@ -1,11 +1,11 @@
 <?php
 
+use Tests\PestArch\OtherArchTest;
 use Tests\PestArch\PlantedProject;
 use Tests\Project;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\InvalidDefinition;
 use Zerotoprod\Ratify\Ratify;
-use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
 
@@ -19,14 +19,12 @@ function brokenProject(): array
     ];
 }
 
-/** @return list<ForbiddenFunctions|ForbiddenText> each rule as it is broken, and as it is not */
+/** @return list<ForbiddenText> each rule as it is broken, and as it is not */
 function plantedArchTests(): array
 {
     return [
-        new ForbiddenFunctions('functions', ['exit']),
-        new ForbiddenFunctions('otherFunctions', ['env']),
-        new ForbiddenText('text', 'views', '/planted\(/', 'Do not.'),
-        new ForbiddenText('otherText', 'views', '/absent\(/', 'Do not.'),
+        new ForbiddenText('text', ['views'], '/planted\(/', 'Do not.'),
+        new ForbiddenText('otherText', ['views'], '/absent\(/', 'Do not.'),
     ];
 }
 
@@ -40,35 +38,47 @@ function archResults(array $results): array
 
 it('fails for what is planted, and for nothing else', function () {
     expect(archResults(PlantedProject::results(brokenProject(), [new PestArch, ...plantedArchTests()])))->toEqual([
-        'functions' => false, 'otherFunctions' => true, 'text' => false, 'otherText' => true,
+        'text' => false, 'otherText' => true,
     ]);
 });
 
 it('gives each its exemption', function () {
     $results = PlantedProject::results(brokenProject(), [
         new PestArch, ...plantedArchTests(),
-        new Exempt('Acme\Planted\Broken', from: 'functions', because: 'A class.'),
         new Exempt('views/broken.blade.php', from: 'text', because: 'A file.'),
     ]);
 
-    expect(archResults($results))->toHaveCount(4)->each->toBeTrue();
+    expect(archResults($results))->toHaveCount(2)->each->toBeTrue();
 });
 
 it('fails when there is no file to look for the text in', function () {
-    $results = PlantedProject::results(['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.txt' => ''], [new PestArch, new ForbiddenText('text', 'views', '/one/', 'Do not.')]);
+    $results = PlantedProject::results(['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.txt' => ''], [new PestArch, new ForbiddenText('text', ['views'], '/one/', 'Do not.')]);
 
     expect(archResults($results))->toBe(['text' => false]);
 });
 
+it('takes files of another kind, in each of its folders', function () {
+    $results = PlantedProject::results(
+        ['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.twig' => 'clean', 'assets/two.js' => 'alert(1)'],
+        [new PestArch, new ForbiddenText('markup', ['views'], '/alert/', 'Do not.', '*.twig'), new ForbiddenText('both', ['views', 'assets'], '/alert/', 'Do not.', '*.*')],
+    );
+
+    expect($results)->toMatchArray(['markup' => true, 'both' => false]);
+});
+
+it('refuses to be about no folder', function () {
+    new ForbiddenText('text', [], '/a/', 'Do not.');
+})->throws(InvalidArgumentException::class, 'text has no folder.');
+
 it('refuses a pattern that is not one', function () {
-    expect(fn () => new ForbiddenText('text', 'views', '/(/', 'Do not.'))->toThrow(InvalidArgumentException::class, 'text has /(/ as its pattern, which is not a regular expression.');
+    expect(fn () => new ForbiddenText('text', ['views'], '/(/', 'Do not.'))->toThrow(InvalidArgumentException::class, 'text has /(/ as its pattern, which is not a regular expression.');
 });
 
 /** @param  list<Exempt>  $exemptions */
 function archTestDefinition(array $exemptions = [], string $text = 'text'): Ratify
 {
     return new Ratify(Project::root().'/tests/Project', [
-        new PestArch, new ForbiddenFunctions('functions', ['exit']), new ForbiddenText($text, 'resources/views', '/one/', 'Do not.'), ...$exemptions,
+        new PestArch, new OtherArchTest('functions'), new ForbiddenText($text, ['resources/views'], '/one/', 'Do not.'), ...$exemptions,
     ], ['Acme\Fixture' => 'app']);
 }
 
@@ -83,4 +93,11 @@ it('knows an arch test by its name, and refuses a misspelled one', function () {
 it('refuses two of different kinds with one name', function () {
     expect(fn () => archTestDefinition(text: 'functions')->jsonSerialize())->toThrow(InvalidArgumentException::class, 'Two arch tests are named functions.')
         ->and(fn () => archTestDefinition(text: PestArch::phpPreset)->jsonSerialize())->toThrow(InvalidArgumentException::class);
+});
+
+it('says what a test of a project\'s own is to ignore where it is off', function () {
+    $Ratify = archTestDefinition([new Exempt(['app/Models', 'app/Helpers/Money.php'], from: 'functions', because: 'A test.')]);
+
+    expect($Ratify->tool(PestArch::class)->ignored($Ratify, 'functions'))->toBe(['Acme\Fixture\Models\\', 'Acme\Fixture\Helpers\Money'])
+        ->and($Ratify->tool(PestArch::class)->ignored($Ratify, 'text'))->toBeEmpty();
 });
