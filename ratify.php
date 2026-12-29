@@ -11,6 +11,7 @@ use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\In;
+use Zerotoprod\Ratify\Selectors\Named;
 use Zerotoprod\Ratify\Selectors\OfKind;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 use Zerotoprod\RatifyPlugins\ForbiddenSyntax\ForbiddenSyntax;
@@ -28,6 +29,9 @@ return new Ratify(
     define: [
         new CodeLivesIn(['Zerotoprod\RatifyPlugins', 'Zerotoprod\RatifyPlugins\<Plugin>', 'Zerotoprod\RatifyPlugins\Laravel\<Plugin>'], includingSubfolders: false),
         new EveryClass(new AllOf(new In(Layer::app), new OfKind(Kind::Class_)), must: new BeFinal, because: 'A plugin is configured, and not extended.', name: 'finalClasses'),
+        // Each plugin folder has the plugin of its name, which a definition registers.
+        new EveryClass(new Named('Zerotoprod\RatifyPlugins\<Plugin>\<Plugin>'), must: new BeFinal, because: 'A folder of a plugin has the plugin of its name.', name: 'pluginOfEachFolder', eachFolder: 'Zerotoprod\RatifyPlugins\<Plugin>', exceptFolders: 'Zerotoprod\RatifyPlugins\Laravel'),
+        new EveryClass(new Named('Zerotoprod\RatifyPlugins\Laravel\<Plugin>\<Plugin>'), must: new BeFinal, because: 'A folder of a Laravel plugin has the plugin of its name.', name: 'pluginOfEachLaravelFolder', eachFolder: 'Zerotoprod\RatifyPlugins\Laravel\<Plugin>'),
         new PestArch,
         new PhpStan(['src', 'tests', 'ratify.php'], level: 9),
         new Rector(paths: ['src', 'tests']),

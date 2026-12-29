@@ -60,7 +60,7 @@ You are free to use only the plugins that you need.
 <a name="installation"></a>
 ## Installation
 
-Ratify Plugins requires PHP 8.4 or greater and Ratify 4.0 or greater. You may install Ratify Plugins into your project using the Composer package manager:
+Ratify Plugins requires PHP 8.4 or greater and Ratify 4.1 or greater. You may install Ratify Plugins into your project using the Composer package manager:
 
 ```shell
 composer require --dev zero-to-prod/ratify-plugins

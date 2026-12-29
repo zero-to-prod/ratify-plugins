@@ -73,10 +73,6 @@ function toolFolders(): array
     return array_values(array_filter(array_keys(PluginFolders::all()), fn (string $name): bool => is_subclass_of(pluginClass($name), Tool::class)));
 }
 
-it('has a plugin of its name in every folder', function (string $name) {
-    expect(new ReflectionClass(pluginClass($name))->isFinal())->toBeTrue();
-})->with(fn (): array => array_keys(PluginFolders::all()));
-
 it('names nothing in a folder but the core, its tool and the plugins that it brings', function (string $name) {
     $names = [];
 
