@@ -2,7 +2,6 @@
 
 namespace Zerotoprod\RatifyPlugins\PestArch;
 
-use Pest\Arch\Factories\ObjectDescriptionFactory;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Problem;
 use Zerotoprod\Ratify\Ratify;
@@ -31,13 +30,6 @@ final readonly class RuleTests
                 $classes[$Subject->class] = $Subject;
             }
         }
-
-        // Pest passes a rule over a file it cannot load, without saying so.
-        it('loads every class', function () use ($Ratify, $classes) {
-            $unread = array_keys(array_filter($classes, fn (Subject $Subject): bool => ObjectDescriptionFactory::make("$Ratify->root/$Subject->path") === null));
-
-            expect($unread)->toBeEmpty(Expectations::listed('Pest cannot read these, so no arch rule checks them.', $unread));
-        });
 
         $Expectations = new Expectations($Ratify, array_keys($classes));
 

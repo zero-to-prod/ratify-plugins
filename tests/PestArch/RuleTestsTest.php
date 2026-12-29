@@ -103,7 +103,7 @@ it('fails for a file without a class that something is asked of', function () {
         [new PestArch, new EveryClass(new Not(new In('Acme\Planted\Other')), must: new BeOfKind(Kind::Class_), because: 'So.', name: 'unused')],
     );
 
-    expect($results['unused'])->toBeFalse()->and($results['it loads every class'])->toBeTrue();
+    expect($results['unused'])->toBeFalse();
 });
 
 it('fails for what breaks a rule that a plugin brings', function (bool $isBroken) {

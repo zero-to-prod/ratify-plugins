@@ -124,7 +124,7 @@ function plantedShapes(): array
 
 it('passes and fails each expectation', function (bool $isBroken) {
     $results = PlantedProject::results(plantedShapeProject($isBroken), [new PestArch, ...plantedShapes()]);
-    $expected = ['it has no problems in the definition' => true, 'it loads every class' => true, 'Acme\Planted\Excepted.beFinal' => ! $isBroken];
+    $expected = ['it has no problems in the definition' => true, 'Acme\Planted\Excepted.beFinal' => ! $isBroken];
 
     foreach (plantedExpectations() as $folder => [$Expectation]) {
         $expected["Acme\\Planted\\$folder.{$Expectation::name()}"] = ! $isBroken;

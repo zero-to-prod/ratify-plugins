@@ -33,7 +33,7 @@ function plantedArchTests(): array
  * @return array<string, bool> without the tests of the definition itself */
 function archResults(array $results): array
 {
-    return array_diff_key($results, ['it has no problems in the definition' => true, 'it loads every class' => true]);
+    return array_diff_key($results, ['it has no problems in the definition' => true]);
 }
 
 it('fails for what is planted, and for nothing else', function () {
