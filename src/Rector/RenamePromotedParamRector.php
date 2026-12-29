@@ -2,7 +2,6 @@
 
 namespace Zerotoprod\RatifyPlugins\Rector;
 
-use PhpParser\Comment\Doc;
 use PhpParser\Node;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
@@ -23,6 +22,8 @@ use Rector\Rector\AbstractRector;
  */
 final class RenamePromotedParamRector extends AbstractRector
 {
+    use RenamesParameters;
+
     /** @return array<class-string<Node>> */
     public function getNodeTypes(): array
     {
@@ -54,7 +55,7 @@ final class RenamePromotedParamRector extends AbstractRector
 
                 $Param->var = new Variable($expected);
                 $this->renameDocblockParam($ClassMethod, $current, $expected);
-                $this->renameVariables($ClassMethod, $current, $expected);
+                $this->renameVariables($ClassMethod->stmts ?? [], $current, $expected);
                 $this->renamePropertyReads($node, $current, $expected);
                 $hasChanged = true;
             }
@@ -85,38 +86,6 @@ final class RenamePromotedParamRector extends AbstractRector
         }
 
         return false;
-    }
-
-    /** Renames the `@param` tag of the constructor's docblock, so that it still names a parameter. */
-    private function renameDocblockParam(ClassMethod $ClassMethod, string $current, string $expected): void
-    {
-        $Doc = $ClassMethod->getDocComment();
-
-        if ($Doc === null) {
-            return;
-        }
-
-        $text = preg_replace(
-            '/(@param\s+[^\$\n]*\$)'.preg_quote($current, '/').'\b/',
-            '${1}'.$expected,
-            $Doc->getText(),
-        );
-
-        $ClassMethod->setDocComment(new Doc($text ?? $Doc->getText()));
-    }
-
-    /** Renames the parameter's variable in the constructor body, where it is in scope. */
-    private function renameVariables(ClassMethod $ClassMethod, string $current, string $expected): void
-    {
-        $this->traverseNodesWithCallable($ClassMethod->stmts ?? [], function (Node $Node) use ($current, $expected): ?Node {
-            if ($Node instanceof Variable && $Node->name === $current) {
-                $Node->name = $expected;
-
-                return $Node;
-            }
-
-            return null;
-        });
     }
 
     /** Renames the property, which every method of the class reads through `$this`. */

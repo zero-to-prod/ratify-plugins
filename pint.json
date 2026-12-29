@@ -20,6 +20,8 @@
         "tests/PhpStan/Fixtures",
         "tests/Pure/Fixtures",
         "tests/Rector/Fixtures",
+        "tests/RenameFunctionParam/Fixtures",
+        "tests/RenamePromotedParam/Fixtures",
         "tests/ReplaceFuncCall/Fixtures",
         "tests/Responses/Fixtures",
         "tests/Reveal/Fixtures",
