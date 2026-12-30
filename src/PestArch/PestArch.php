@@ -49,6 +49,8 @@ final readonly class PestArch implements Checker, OwnsRules
     /** Registers the tests of a definition: those of what it asks of classes, and each ArchTest. */
     public static function register(Ratify $Ratify): void
     {
+        RuleTests::register($Ratify);
+
         foreach (self::tests($Ratify) as $ArchTest) {
             $ArchTest->register($Ratify);
         }

@@ -6,6 +6,7 @@ use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Problem;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Requirement;
+use Zerotoprod\Ratify\Subject;
 
 /**
  * The tests of a definition: one for what is wrong with it, and one for each rule. Pest binds each closure to a test, so none may name `self`.
