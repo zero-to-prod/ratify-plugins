@@ -2,6 +2,7 @@
 
 use Pest\Arch\Support\Composer;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
+use Zerotoprod\RatifyPlugins\PestArch\RuleTests;
 use Zerotoprod\Ratify\Ratify;
 
 // What PlantedProject runs, in a process of its own.
@@ -29,4 +30,7 @@ foreach (Composer::userNamespaces() as $namespace) {
 
 $ClassLoader->addPsr4('Acme\Planted\\', "$root/src");
 
-PestArch::register(new Ratify($root, $define, ['Acme\Planted' => 'src']));
+$Ratify = new Ratify($root, $define, ['Acme\Planted' => 'src']);
+
+RuleTests::register($Ratify);
+PestArch::register($Ratify);

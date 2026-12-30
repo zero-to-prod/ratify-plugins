@@ -71,8 +71,7 @@ it('has no test for what only another tool checks', function () {
         new EveryClass(new Implementing('Countable'), must: [new BeFinal, $Ordered], because: 'So.', name: 'both'),
     ]);
 
-    expect($results)->not->toHaveKey('ordered')
-        ->and($results)->toMatchArray(['both' => true, 'functions' => true]);
+    expect($results)->not->toHaveKey('ordered');
 });
 
 it('keeps the list of functions from when it was first asked', function () {

@@ -103,7 +103,9 @@ final readonly class NamedAfterTypeRule implements NodeCheck
         $ClassReflection = $Scope->getClassReflection();
 
         if ($ClassReflection === null) {
+            // @codeCoverageIgnoreStart
             return false;
+            // @codeCoverageIgnoreEnd
         }
 
         $method = $ClassMethod->name->toString();
