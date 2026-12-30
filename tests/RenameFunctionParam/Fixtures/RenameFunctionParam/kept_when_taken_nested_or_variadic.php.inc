@@ -16,6 +16,15 @@ $self = function (self $self) {
     return $self;
 };
 
+$used = function (Store $store) use ($Store) {
+    return $store;
+};
+
+$nestedParam = function (Store $store) {
+    $inner = function ($store) {};
+    return $store;
+};
+
 ?>
 -----
 <?php
@@ -34,6 +43,15 @@ $nested = function (Store $store) {
 
 $self = function (self $self) {
     return $self;
+};
+
+$used = function (Store $store) use ($Store) {
+    return $store;
+};
+
+$nestedParam = function (Store $store) {
+    $inner = function ($store) {};
+    return $store;
 };
 
 ?>

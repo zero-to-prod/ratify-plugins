@@ -239,17 +239,13 @@ final class Dependencies
             return $this->userDefined[$name];
         }
 
-        try {
-            return $this->userDefined[$name] = match (true) {
-                function_exists($name) => (new ReflectionFunction($name))->isUserDefined(),
-                enum_exists($name) => (new ReflectionEnum($name))->isUserDefined(),
-                class_exists($name) => (new ReflectionClass($name))->isUserDefined(),
-                interface_exists($name) => (new ReflectionClass($name))->isUserDefined(),
-                default => true,
-            };
-        } catch (Throwable) {
-            return $this->userDefined[$name] = false;
-        }
+        return $this->userDefined[$name] = match (true) {
+            function_exists($name) => (new ReflectionFunction($name))->isUserDefined(),
+            enum_exists($name) => (new ReflectionEnum($name))->isUserDefined(),
+            class_exists($name) => (new ReflectionClass($name))->isUserDefined(),
+            interface_exists($name) => (new ReflectionClass($name))->isUserDefined(),
+            default => true,
+        };
     }
 
     private static function isSameLayer(string $use, string $namespace): bool
