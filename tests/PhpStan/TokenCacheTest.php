@@ -1,6 +1,5 @@
 <?php
 
-use PhpToken;
 use Zerotoprod\RatifyPlugins\PhpStan\TokenCache;
 
 it('reuses the tokens of a file until its contents change', function () {

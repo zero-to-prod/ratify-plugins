@@ -146,6 +146,13 @@ it('matches methods of a class, with wildcards, exclusions and positions', funct
     expect($NoCandidates->match($Call))->toBeNull();
 });
 
+it('matches any class by a star', function () {
+    $Call = staticCallOn(OrderRequest::class, 'toArray');
+
+    expect(callListOf(['*' => ['toArray' => 1]])->match($Call))
+        ->toEqual(new Matched(OrderRequest::class.'::toArray()', 1));
+});
+
 it('matches methods without a list of methods as nothing', function () {
     expect(callListOf(['trim'])->match(staticCallOn(OrderRequest::class, 'toArray')))->toBeNull();
 });
