@@ -1,5 +1,6 @@
 <?php
 
+use PHPUnit\Framework\ExpectationFailedException;
 use Tests\PestArch\PlantedProject;
 use Tests\Project;
 use Zerotoprod\Ratify\EveryClass;
@@ -159,7 +160,7 @@ it('checks repeatedly for one definition without keeping state between attempts'
     $first->check($Expectation, [$passing]);
     $second->check($Expectation, [$passing]);
 
-    expect(fn () => $second->check($Expectation, [$failing]))->toThrow(Throwable::class);
+    expect(fn () => $second->check($Expectation, [$failing]))->toThrow(ExpectationFailedException::class);
 });
 
 it('does not let a class extend itself, and lets it extend an ancestor', function () {

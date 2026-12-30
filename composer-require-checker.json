@@ -96,6 +96,7 @@
     "PHPStan\\Type\\TypeCombinator",
     "PHPStan\\Type\\TypeUtils",
     "Pest\\Arch\\Factories\\ObjectDescriptionFactory",
+    "Pest\\Arch\\Support\\Composer",
     "Pest\\Arch\\Support\\UserDefinedFunctions",
     "Rector\\Config\\RectorConfig",
     "Rector\\Configuration\\RectorConfigBuilder",
