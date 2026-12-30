@@ -61,7 +61,7 @@ final class Dependencies
     private array $userDefined = [];
 
     /** @var array<string, list<UseSite>> */
-    private array $filtered = [];
+    private array $userDefinedUses = [];
 
     private ?UseIndex $index = null;
 
@@ -78,7 +78,7 @@ final class Dependencies
         $offenders = [];
 
         foreach ($subjects as $Subject) {
-            foreach ($this->filtered((string) $Subject->path, true) as $site) {
+            foreach ($this->userDefinedIn((string) $Subject->path) as $site) {
                 if (strcasecmp($site->name, (string) $Subject->class) === 0) {
                     continue;
                 }
@@ -103,12 +103,13 @@ final class Dependencies
         $offenders = [];
 
         foreach ($subjects as $Subject) {
-            foreach ($this->filtered((string) $Subject->path, false) as $site) {
+            foreach ($this->index()->usesInFile((string) $Subject->path) as $site) {
                 if (strcasecmp($site->name, (string) $Subject->class) === 0) {
                     continue;
                 }
 
-                if (! self::matchesAny($Expectation->values, $site->name)) {
+                // Its name first, as whether it is there may load it.
+                if (! self::matchesAny($Expectation->values, $site->name) || ! $this->isUse($site, false)) {
                     continue;
                 }
 
@@ -140,13 +141,10 @@ final class Dependencies
         $offenders = [];
 
         foreach ($this->scanned()->uses() as $site) {
-            if (! $this->isUse($site, false)) {
-                continue;
-            }
-
             $target = $targets[strtolower(ltrim($site->name, '\\'))] ?? null;
 
-            if ($target === null) {
+            // Its name first, as whether it is there may load it.
+            if ($target === null || ! $this->isUse($site, false)) {
                 continue;
             }
 
@@ -166,25 +164,45 @@ final class Dependencies
         return $offenders;
     }
 
-    /** @return list<UseSite> */
-    private function filtered(string $path, bool $onlyUserDefined): array
+    /**
+     * The uses of some functions and language constructs, wherever Pest looks for those of the project.
+     *
+     * @param  list<string>  $functions
+     * @param  list<string>  $ignored  files and folders, as whole paths
+     * @return list<string>
+     */
+    public function functions(array $functions, array $ignored): array
     {
-        $key = ($onlyUserDefined ? '1' : '0')."\0".$path;
+        $names = array_flip($functions);
+        $offenders = [];
 
-        if (isset($this->filtered[$key])) {
-            return $this->filtered[$key];
-        }
+        foreach ($this->scanned()->uses() as $site) {
+            if (! isset($names[$site->name])) {
+                continue;
+            }
 
-        $index = $this->index ??= $this->Ratify->useIndex();
-        $sites = [];
+            $path = str_starts_with($site->path, '/') ? $site->path : "{$this->Ratify->root}/$site->path";
 
-        foreach ($index->usesInFile($path) as $site) {
-            if ($this->isUse($site, $onlyUserDefined)) {
-                $sites[] = $site;
+            if (! array_any($ignored, fn (string $off): bool => str_starts_with("$path/", "$off/"))) {
+                $offenders[] = "$site->name is used at $site->path:$site->line";
             }
         }
 
-        return $this->filtered[$key] = $sites;
+        return $offenders;
+    }
+
+    /** @return list<UseSite> */
+    private function userDefinedIn(string $path): array
+    {
+        return $this->userDefinedUses[$path] ??= array_values(array_filter(
+            $this->index()->usesInFile($path),
+            fn (UseSite $site): bool => $this->isUse($site, true),
+        ));
+    }
+
+    private function index(): UseIndex
+    {
+        return $this->index ??= $this->Ratify->useIndex();
     }
 
     private function scanned(): UseIndex

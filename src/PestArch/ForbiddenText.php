@@ -3,7 +3,6 @@
 namespace Zerotoprod\RatifyPlugins\PestArch;
 
 use InvalidArgumentException;
-use Symfony\Component\Finder\Finder;
 use Zerotoprod\Ratify\Ratify;
 
 /** Text that no file of some folders has. For files that neither Pest nor PHPStan reads, such as Blade views, Twig or JavaScript. */
@@ -35,17 +34,19 @@ final readonly class ForbiddenText implements ArchTest
         [$pattern, $message, $names] = [$this->matching, $this->instead, $this->files];
         $ignored = $Ratify->tool(PestArch::class)->offPaths($Ratify, $this->name);
 
-        test("$this->name: ".implode(' and ', $this->in).' has none of the text', function () use ($folders, $pattern, $message, $names, $ignored): void {
+        $TextFiles = TextFiles::of($Ratify);
+
+        test("$this->name: ".implode(' and ', $this->in).' has none of the text', function () use ($folders, $pattern, $message, $names, $ignored, $TextFiles): void {
             $offenders = [];
 
             foreach ($folders as $folder) {
                 $files = 0;
 
-                foreach (Finder::create()->files()->name($names)->in($folder) as $File) {
+                foreach ($TextFiles->in($folder, $names) as $File) {
                     $files++;
                     $isIgnored = array_any($ignored, fn (string $path): bool => str_starts_with("{$File->getPathname()}/", "$path/"));
 
-                    if (! $isIgnored && preg_match($pattern, $File->getContents()) === 1) {
+                    if (! $isIgnored && preg_match($pattern, $TextFiles->contents($File)) === 1) {
                         $offenders[] = $File->getRelativePathname();
                     }
                 }

@@ -295,6 +295,23 @@ Sometimes you may need to check files that are not read by Pest or PHPStan, such
 new ForbiddenText('/<script>/', 'Move the script to a file.', 'noInlineScripts', ['resources/views']),
 ```
 
+If several `ForbiddenText` rules search the same folder, its files are listed and read once.
+
+<a name="forbidding-functions"></a>
+#### Forbidding Functions
+
+Pest's `security` preset reads your whole project again in order to find calls to insecure functions. Since Ratify has already read it, you may use the `ForbiddenFunctions` class instead, which takes a fraction of the time. The `ForbiddenFunctions::security` constant contains the functions of the preset:
+
+```php
+new ForbiddenFunctions(ForbiddenFunctions::security, 'Use a secure alternative.', 'security'),
+```
+
+You should then remove `arch()->preset()->security()` from your tests. Functions are matched as they are written, and language constructs such as `eval` may be listed as well. Unlike the preset, every use is reported instead of only the first. In addition, `@pest-arch-ignore-line` comments have no effect, so you should use an `Exempt` instead:
+
+```php
+new Exempt('app/Support/Checksum.php', from: 'security', because: 'The checksum is not a secret.'),
+```
+
 <a name="pint"></a>
 ### Pint
 
@@ -880,7 +897,7 @@ In addition, the `Call`, `CallList`, `Syntax`, and `EnumCases` classes provide a
 The following classes are considered to be public and may be safely used within your project:
 
 - The plugins and tools, including their constructors.
-- The values that are read by a tool: `PhpStanRule`, `PhpStanService`, `RectorRule`, `RectorSet`, `PintRule`, `ArchTest`, and `ForbiddenText`.
+- The values that are read by a tool: `PhpStanRule`, `PhpStanService`, `RectorRule`, `RectorSet`, `PintRule`, `ArchTest`, `ForbiddenText`, and `ForbiddenFunctions`.
 - What `EveryArgument` is given: `Argument`, `Checked` and the classes that implement it, and `Replacement`.
 - The lists of calls: `Calls` and `Laravel\Calls`.
 - The classes that are used to write rules: `NodeCheck`, `FileCheck`, `Finding`, `Call`, `CallList`, `Matched`, `Syntax`, `Places`, `Place`, `Reflection`, `ClassMatcher`, `EnumCases`, `BuiltIn`, and `ImportsClasses`.

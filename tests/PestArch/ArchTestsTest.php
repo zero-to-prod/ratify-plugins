@@ -1,13 +1,16 @@
 <?php
 
+use Pest\ArchPresets\Security;
 use Tests\PestArch\OtherArchTest;
 use Tests\PestArch\PlantedProject;
 use Tests\Project;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\InvalidDefinition;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
+use Zerotoprod\RatifyPlugins\PestArch\TextFiles;
 
 /** @return array<string, string> a class that breaks each rule, and a view that does */
 function brokenProject(): array
@@ -143,4 +146,61 @@ it('keeps disabled rules for each definition apart', function () {
 
     expect($first->tool(PestArch::class)->ignored($first, 'text'))->toBe(['Acme\Fixture\Models\\'])
         ->and($second->tool(PestArch::class)->ignored($second, 'text'))->toBe(['Acme\Fixture\Http\Controllers\\']);
+});
+
+it('fails for a function that the project uses, and takes its exemption', function () {
+    // Names that this package does not use, as Pest looks in it too.
+    $files = [
+        'src/Calls.php' => '<?php namespace Acme\Planted; class Calls { public function sound(): string { return soundex("a"); } }',
+        'src/Runs.php' => '<?php namespace Acme\Planted; class Runs { public function run(): mixed { return eval("1;"); } }',
+        'src/Named.php' => '<?php namespace Acme\Planted; class Named { public function metaphone(): string { return $this->metaphone(); } }',
+    ];
+    $define = [
+        new PestArch,
+        new ForbiddenFunctions(['soundex'], 'Do not.', 'called'),
+        new ForbiddenFunctions(['eval'], 'Do not.', 'construct'),
+        new ForbiddenFunctions(['metaphone'], 'Do not.', 'method'),
+    ];
+    $exempt = [
+        new Exempt('Acme\Planted\Calls', from: 'called', because: 'A file.'),
+        new Exempt('src', from: 'construct', because: 'A folder.'),
+    ];
+
+    expect(archResults(PlantedProject::results($files, $define)))->toEqual(['called' => false, 'construct' => false, 'method' => true])
+        ->and(archResults(PlantedProject::results($files, [...$define, ...$exempt])))->toHaveCount(3)->each->toBeTrue();
+});
+
+it('has the functions of the preset that it takes the place of', function () {
+    preg_match_all("/^\s+'(\w+)',$/m", (string) file_get_contents((string) new ReflectionClass(Security::class)->getFileName()), $matches);
+
+    expect(ForbiddenFunctions::security)->toEqualCanonicalizing($matches[1]);
+});
+
+it('refuses to be about no function', function () {
+    new ForbiddenFunctions([], 'Do not.', 'none');
+})->throws(InvalidArgumentException::class, 'none has no function.');
+
+it('lists and reads the files of one definition once', function () {
+    $root = sys_get_temp_dir().'/texts-'.bin2hex(random_bytes(6));
+    mkdir($root);
+    file_put_contents("$root/one.txt", 'before');
+    file_put_contents("$root/large.txt", str_repeat('a', 16_777_216));
+    $Ratify = archTestDefinition();
+    $TextFiles = TextFiles::of($Ratify);
+    $read = fn (TextFiles $From, string $name): string => $From->contents($From->in($root, $name)[0]);
+
+    expect($read($TextFiles, 'one.txt'))->toBe('before')
+        ->and(strlen($read($TextFiles, 'large.txt')))->toBe(16_777_216);
+
+    file_put_contents("$root/one.txt", 'after');
+    file_put_contents("$root/large.txt", 'small');
+    file_put_contents("$root/two.txt", '');
+
+    expect(TextFiles::of($Ratify))->toBe($TextFiles)
+        ->and($read($TextFiles, 'one.txt'))->toBe('before')
+        ->and($read($TextFiles, 'large.txt'))->toBe('small')
+        ->and($read(TextFiles::of(archTestDefinition()), 'one.txt'))->toBe('after');
+
+    array_map(unlink(...), glob("$root/*") ?: []);
+    rmdir($root);
 });

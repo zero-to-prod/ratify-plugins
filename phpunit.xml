@@ -16,5 +16,7 @@
     </source>
     <php>
         <ini name="memory_limit" value="1G"/>
+        <!-- Each planted project is made for one test, and would leave a file behind. -->
+        <env name="RATIFY_CACHE" value="off"/>
     </php>
 </phpunit>

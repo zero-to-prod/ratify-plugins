@@ -1,6 +1,7 @@
 <?php
 
 use Tests\PluginFolders;
+use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
@@ -9,7 +10,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 /** @return list<class-string> the classes whose constructors follow the grammar */
 function orderedConstructors(): array
 {
-    return [...PluginFolders::classes(), ForbiddenText::class, PhpStanRule::class];
+    return [...PluginFolders::classes(), ForbiddenFunctions::class, ForbiddenText::class, PhpStanRule::class];
 }
 
 it('keeps the shared arguments in the order of the grammar', function (string $class) {
