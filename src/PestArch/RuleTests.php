@@ -32,6 +32,11 @@ final readonly class RuleTests
                 $Expectations = new Expectations($Ratify);
                 $asked = RuleTests::asked($Ratify->checksForRule($PestArch, $rule));
 
+                if ($asked === []) {
+                    // Nothing is asked of a rule that selects nothing or is exempt. Say so, as Pest counts a test with no assertions as risky.
+                    expect($asked)->toBeEmpty();
+                }
+
                 foreach ($asked as $expectations) {
                     foreach ($expectations as [$Expectation, $subjects, $files]) {
                         // Pest knows classes, so it would pass a file without one.
