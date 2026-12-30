@@ -17,6 +17,15 @@ it('reports the marked lines and nothing else', function (string $recipe, string
     ['codes', 'dbFacade'], ['rawInput', 'formRequests'], ['config', 'config'], ['config', 'config-edges'],
 ]);
 
+it('reports classes, and not names of functions or constants that read like one', function () {
+    $Places = new Places(FixtureRuleTestCase::root());
+
+    $this->assertReportsMarkedLines(
+        new ForbiddenClassRule($Places, 'No.', ['Illuminate\Support\Facades\DB', 'strlen', 'PHP_EOL']),
+        __DIR__.'/Fixtures/names.php',
+    );
+});
+
 it('refuses what would match nothing', function () {
     expect(fn () => new ForbiddenClass([], instead: 'No.', name: 'one'))->toThrow(InvalidArgumentException::class, 'one forbids nothing.');
 });

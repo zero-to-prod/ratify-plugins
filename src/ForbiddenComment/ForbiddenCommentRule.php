@@ -11,6 +11,7 @@ use Zerotoprod\RatifyPlugins\PhpStan\ClassMatcher;
 use Zerotoprod\RatifyPlugins\PhpStan\FileCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\Finding;
 use Zerotoprod\RatifyPlugins\PhpStan\Syntax;
+use Zerotoprod\RatifyPlugins\PhpStan\TokenCache;
 
 /** Comments that the project does without, by what they hold. */
 final readonly class ForbiddenCommentRule implements FileCheck
@@ -27,6 +28,7 @@ final readonly class ForbiddenCommentRule implements FileCheck
         private string $instead,
         private string $matching,
         private ?ClassMatcher $declaring = null,
+        private ?TokenCache $tokens = null,
     ) {
         Syntax::assertPattern($matching, '`matching`');
     }
@@ -70,7 +72,7 @@ final readonly class ForbiddenCommentRule implements FileCheck
      */
     private function comments(string $pattern, string $namespace, Scope $Scope): array
     {
-        $PhpTokens = PhpToken::tokenize((string) file_get_contents($Scope->getFile()));
+        $PhpTokens = $this->tokens?->tokens($Scope->getFile()) ?? PhpToken::tokenize((string) file_get_contents($Scope->getFile()));
         $declared = [];
 
         foreach ($PhpTokens as $index => $PhpToken) {

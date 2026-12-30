@@ -4,11 +4,12 @@ namespace Zerotoprod\RatifyPlugins\PestArch;
 
 use Closure;
 use InvalidArgumentException;
-use ReflectionMethod;
+use WeakMap;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Expectations as Expected;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Subject;
 
 /**
  * What a rule expects, in the terms of Pest's arch tests.
@@ -17,170 +18,402 @@ use Zerotoprod\Ratify\Ratify;
  */
 final readonly class Expectations
 {
-    /** How Pest asks whether something is of a kind. */
-    private const array kinds = ['class' => 'toBeClasses', 'enum' => 'toBeEnums', 'trait' => 'toBeTraits', 'interface' => 'toBeInterfaces'];
+    /** The expectations that are checked directly, without Pest's arch layer. */
+    private const array direct = [
+        Expected\BeOfKind::class => true,
+        Expected\BeFinal::class => true,
+        Expected\BeReadonly::class => true,
+        Expected\Extend::class => true,
+        Expected\ExtendNothing::class => true,
+        Expected\Implement::class => true,
+        Expected\UseTraits::class => true,
+        Expected\HaveAttributes::class => true,
+        Expected\NotHaveAttributes::class => true,
+        Expected\HavePrefix::class => true,
+        Expected\HaveFolderPrefix::class => true,
+        Expected\HaveSuffix::class => true,
+        Expected\NotHaveSuffix::class => true,
+        Expected\BeInvokable::class => true,
+        Expected\HaveNoConstructor::class => true,
+        Expected\HaveMethods::class => true,
+        Expected\HaveNoPublicMethodsBesides::class => true,
+        Expected\HaveReturnType::class => true,
+        Expected\NotBeOfKind::class => true,
+        Expected\NotExtend::class => true,
+        Expected\NotImplement::class => true,
+        Expected\UseOnly::class => true,
+        Expected\NotUse::class => true,
+        Expected\BeUsedOnlyBy::class => true,
+    ];
 
-    /** @param  list<string>  $classes  every class of the project */
-    public function __construct(private Ratify $Ratify, private array $classes) {}
+    private Dependencies $Dependencies;
+
+    public function __construct(Ratify $Ratify)
+    {
+        /** @var WeakMap<Ratify, Dependencies> $dependencies */
+        static $dependencies = new WeakMap;
+
+        $this->Dependencies = $dependencies[$Ratify] ??= new Dependencies($Ratify);
+    }
 
     public static function translates(Expectation $Expectation): bool
     {
-        return isset(self::translations()[$Expectation::class]);
+        return isset(self::direct[$Expectation::class]);
     }
 
     /**
-     * Holds the classes to it, in the test that is running.
+     * Holds the subjects to it, in the test that is running.
      *
-     * @param  list<string>  $classes
+     * @param  list<Subject>  $subjects
      */
-    public function check(Expectation $Expectation, array $classes): void
+    public function check(Expectation $Expectation, array $subjects): void
     {
-        $translation = self::translations()[$Expectation::class] ?? throw new InvalidArgumentException('Pest does not check '.$Expectation::class.'.');
+        if (isset(self::direct[$Expectation::class])) {
+            $this->checkDirect($Expectation, $subjects);
 
-        // A folder may use only what is named, and Pest would let it use itself when it is given whole.
-        $isAlone = $Expectation instanceof Expected\UseOnly || $Expectation instanceof Expected\BeUsedOnlyBy;
+            return;
+        }
 
-        // An arch expectation is checked when it is dropped, so what a translation returns is dropped here, inside the test.
-        $translation($Expectation, expect($isAlone ? $classes : $this->targets($classes)), $this, $classes);
+        throw new InvalidArgumentException('Pest does not check '.$Expectation::class.'.');
     }
 
-    /** @return array<class-string<Expectation>, Closure> by what is expected. Each is given that, expect() of the targets, this and the classes */
-    private static function translations(): array
+    /** @param  list<Subject>  $subjects */
+    private function checkDirect(Expectation $Expectation, array $subjects): void
     {
-        return [
-            Expected\BeOfKind::class => fn (Expected\BeOfKind $Expectation, $e) => $e->{match ($Expectation->backedBy) {
-                'string' => 'toBeStringBackedEnums',
-                'int' => 'toBeIntBackedEnums',
-                default => self::kinds[$Expectation->value->value],
-            }}(),
-            Expected\BeFinal::class => fn (Expected\BeFinal $Expectation, $e) => $e->classes()->toBeFinal(),
-            Expected\BeReadonly::class => fn (Expected\BeReadonly $Expectation, $e) => $e->classes()->toBeReadonly(),
-            Expected\Extend::class => fn (Expected\Extend $Expectation, $e) => $e->classes()->toExtend($Expectation->value),
-            Expected\ExtendNothing::class => fn (Expected\ExtendNothing $Expectation, $e) => $e->classes()->toExtendNothing(),
-            Expected\Implement::class => fn (Expected\Implement $Expectation, $e) => $e->classes()->toImplement($Expectation->values),
-            Expected\UseTraits::class => fn (Expected\UseTraits $Expectation, $e) => $e->classes()->toUseTraits($Expectation->values),
-            Expected\HaveAttributes::class => function (Expected\HaveAttributes $Expectation, $e) {
-                foreach ($Expectation->values as $class) {
-                    $e->classes()->toHaveAttribute($class);
-                }
-            },
-            Expected\NotHaveAttributes::class => function (Expected\NotHaveAttributes $Expectation, $e) {
-                foreach ($Expectation->values as $class) {
-                    $e->classes()->not->toHaveAttribute($class);
-                }
-            },
-            Expected\HavePrefix::class => fn (Expected\HavePrefix $Expectation, $e) => $e->classes()->toHavePrefix($Expectation->value),
-            // Not of Pest, which does not ask the names of folders.
-            Expected\HaveFolderPrefix::class => function (Expected\HaveFolderPrefix $Expectation, $e, self $Expectations, array $classes) {
-                $offenders = array_filter($classes, fn (string $class): bool => ! $Expectation->matches($class));
+        if ($Expectation instanceof Expected\UseOnly || $Expectation instanceof Expected\NotUse || $Expectation instanceof Expected\BeUsedOnlyBy) {
+            $offenders = match (true) {
+                $Expectation instanceof Expected\UseOnly => $this->Dependencies->useOnly($Expectation, $subjects),
+                $Expectation instanceof Expected\NotUse => $this->Dependencies->notUse($Expectation, $subjects),
+                $Expectation instanceof Expected\BeUsedOnlyBy => $this->Dependencies->beUsedOnlyBy($Expectation, $subjects),
+            };
 
-                expect($offenders)->toBeEmpty(self::listed("Be in folders that begin with $Expectation->value.", $offenders));
-            },
-            Expected\HaveSuffix::class => fn (Expected\HaveSuffix $Expectation, $e) => $e->classes()->toHaveSuffix($Expectation->value),
-            Expected\NotHaveSuffix::class => function (Expected\NotHaveSuffix $Expectation, $e) {
-                foreach ($Expectation->values as $suffix) {
-                    $e->not->toHaveSuffix($suffix);
-                }
-            },
-            Expected\BeInvokable::class => fn (Expected\BeInvokable $Expectation, $e) => $e->classes()->toBeInvokable(),
-            Expected\HaveNoConstructor::class => fn (Expected\HaveNoConstructor $Expectation, $e) => $e->classes()->not->toHaveConstructor(),
-            Expected\HaveMethods::class => fn (Expected\HaveMethods $Expectation, $e) => $e->classes()->toHaveMethod($Expectation->values),
-            Expected\HaveNoPublicMethodsBesides::class => fn (Expected\HaveNoPublicMethodsBesides $Expectation, $e) => $e->classes()->not->toHavePublicMethodsBesides($Expectation->values),
-            // Not of Pest, so it reads them itself.
-            Expected\HaveReturnType::class => function (Expected\HaveReturnType $Expectation, $e, self $Expectations, array $classes) {
-                $offenders = [];
+            expect($offenders)->toBeEmpty(self::listed(ucfirst($Expectation->describe()).'.', $offenders));
 
-                foreach ($classes as $class) {
-                    foreach ($Expectation->on as $method) {
-                        if (! method_exists($class, $method) || ! $Expectation->matches((string) new ReflectionMethod($class, $method)->getReturnType())) {
-                            $offenders[] = "$class::$method";
-                        }
-                    }
-                }
+            return;
+        }
 
-                expect($offenders)->toBeEmpty(self::listed("Return $Expectation->value.", $offenders));
-            },
-            Expected\UseOnly::class => fn (Expected\UseOnly $Expectation, $e, self $Expectations) => $e->toOnlyUse($Expectations->names($Expectation->values)),
-            Expected\NotUse::class => fn (Expected\NotUse $Expectation, $e, self $Expectations) => $e->not->toUse($Expectations->names($Expectation->values)),
-            Expected\BeUsedOnlyBy::class => fn (Expected\BeUsedOnlyBy $Expectation, $e, self $Expectations) => $e->toOnlyBeUsedIn($Expectations->names($Expectation->values)),
-            Expected\NotBeOfKind::class => function (Expected\NotBeOfKind $Expectation, $e) {
-                foreach ($Expectation->values as $Kind) {
-                    $e->not->{self::kinds[$Kind->value]}();
-                }
-            },
-            Expected\NotExtend::class => function (Expected\NotExtend $Expectation, $e) {
-                foreach ($Expectation->values as $class) {
-                    $e->not->toExtend($class);
-                }
-            },
-            Expected\NotImplement::class => function (Expected\NotImplement $Expectation, $e) {
-                foreach ($Expectation->values as $interface) {
-                    $e->not->toImplement($interface);
-                }
-            },
-        ];
+        $offenders = [];
+
+        foreach ($subjects as $Subject) {
+            array_push($offenders, ...match (true) {
+                $Expectation instanceof Expected\BeOfKind => self::beOfKind($Expectation, $Subject),
+                $Expectation instanceof Expected\BeFinal => self::is($Subject->kind === Kind::Class_ && $Subject->isFinal(), $Subject),
+                $Expectation instanceof Expected\BeReadonly => self::is($Subject->kind === Kind::Class_ && $Subject->isReadonly(), $Subject),
+                $Expectation instanceof Expected\Extend => self::extend($Expectation, $Subject),
+                $Expectation instanceof Expected\ExtendNothing => self::extendNothing($Subject),
+                $Expectation instanceof Expected\Implement => self::named(
+                    $Expectation->values,
+                    $Subject->interfaces(),
+                    fn (string $missing): string => "$Subject->class does not implement $missing",
+                    $Subject,
+                    'implement',
+                ),
+                $Expectation instanceof Expected\UseTraits => self::named(
+                    $Expectation->values,
+                    $Subject->traits(),
+                    fn (string $missing): string => "$Subject->class does not use $missing",
+                    $Subject,
+                    'use',
+                ),
+                $Expectation instanceof Expected\HaveAttributes => self::haveAttributes($Expectation, $Subject),
+                $Expectation instanceof Expected\NotHaveAttributes => self::notHaveAttributes($Expectation, $Subject),
+                $Expectation instanceof Expected\HavePrefix => self::is(str_starts_with(self::shortName((string) $Subject->class), $Expectation->value), $Subject),
+                $Expectation instanceof Expected\HaveFolderPrefix => self::is($Expectation->matches((string) $Subject->class), $Subject),
+                $Expectation instanceof Expected\HaveSuffix => self::is(str_ends_with((string) $Subject->class, $Expectation->value), $Subject),
+                $Expectation instanceof Expected\NotHaveSuffix => self::notHaveSuffix($Expectation, $Subject),
+                $Expectation instanceof Expected\BeInvokable => self::beInvokable($Subject),
+                $Expectation instanceof Expected\HaveNoConstructor => self::haveNoConstructor($Subject),
+                $Expectation instanceof Expected\HaveMethods => self::haveMethods($Expectation, $Subject),
+                $Expectation instanceof Expected\HaveNoPublicMethodsBesides => self::haveNoPublicMethodsBesides($Expectation, $Subject),
+                $Expectation instanceof Expected\HaveReturnType => self::haveReturnType($Expectation, $Subject),
+                $Expectation instanceof Expected\NotBeOfKind => self::notBeOfKind($Expectation, $Subject),
+                $Expectation instanceof Expected\NotExtend => self::notExtend($Expectation, $Subject),
+                $Expectation instanceof Expected\NotImplement => self::notImplement($Expectation, $Subject),
+                default => throw new InvalidArgumentException('Pest does not check '.$Expectation::class.'.'),
+            });
+        }
+
+        expect($offenders)->toBeEmpty(self::listed(ucfirst($Expectation->describe()).'.', $offenders));
+    }
+
+    /** @return list<string> */
+    private static function beOfKind(Expected\BeOfKind $Expectation, Subject $Subject): array
+    {
+        $matches = $Expectation->backedBy === null
+            ? $Subject->kind === $Expectation->value
+            : $Subject->kind === Kind::Enum && $Subject->backing === $Expectation->backedBy;
+
+        return self::is($matches, $Subject);
+    }
+
+    /** @return list<string> */
+    private static function is(bool $passes, Subject $Subject): array
+    {
+        return $passes ? [] : [(string) $Subject->class];
+    }
+
+    private static function shortName(string $class): string
+    {
+        $position = strrpos($class, '\\');
+
+        return $position === false ? $class : substr($class, $position + 1);
+    }
+
+    /** @return list<string> */
+    private static function extend(Expected\Extend $Expectation, Subject $Subject): array
+    {
+        if (in_array(strtolower($Expectation->value), array_map(strtolower(...), $Subject->parents()), true)) {
+            return [];
+        }
+
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).", so it is not known to extend $Expectation->value"];
+        }
+
+        return ["$Subject->class does not extend $Expectation->value"];
+    }
+
+    /** @return list<string> */
+    private static function extendNothing(Subject $Subject): array
+    {
+        $offenders = [];
+
+        if ($Subject->parents() !== []) {
+            $offenders[] = "$Subject->class extends ".implode(', ', $Subject->parents());
+        }
+
+        if ($Subject->unresolved() !== []) {
+            $offenders[] = self::unresolved($Subject);
+        }
+
+        return $offenders;
     }
 
     /**
-     * The classes, with a folder of which all is held given as one. Pest is much faster so.
-     *
-     * @param  list<string>  $classes
+     * @param  list<string>  $wanted
+     * @param  list<string>  $known
      * @return list<string>
      */
-    private function targets(array $classes): array
+    private static function named(array $wanted, array $known, Closure $missing, Subject $Subject, string $verb): array
     {
-        $all = array_count_values(array_merge([], ...array_map(self::foldersAbove(...), $this->classes)));
-        $held = array_count_values(array_merge([], ...array_map(self::foldersAbove(...), $classes)));
+        $known = array_map(fn (string $name): string => strtolower(ltrim($name, '\\')), $known);
+        $absent = array_values(array_filter(
+            $wanted,
+            fn (string $name): bool => ! in_array(strtolower(ltrim($name, '\\')), $known, true),
+        ));
 
-        return array_values(array_unique(array_map(function (string $class) use ($all, $held): string {
-            // Above the namespaces of the project, Pest finds nothing, and passes.
-            $whole = array_find(self::foldersAbove($class), fn (string $folder): bool => $this->isOfProject("$folder\\") && $held[$folder] === ($all[$folder] ?? 0));
+        if ($absent === []) {
+            return [];
+        }
 
-            return $whole === null ? $class : "$whole\\";
-        }, $classes)));
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).', so it is not known to '.$verb.' '.implode(', ', $absent)];
+        }
+
+        return array_map($missing, $absent);
     }
 
-    /** @return list<string> the namespaces that a class is in, the outermost first */
-    private static function foldersAbove(string $class): array
+    /** @return list<string> */
+    private static function haveAttributes(Expected\HaveAttributes $Expectation, Subject $Subject): array
     {
-        $segments = explode('\\', $class);
+        $attributes = self::attributes($Subject);
+        $offenders = [];
 
-        return count($segments) < 2 ? [] : array_map(fn (int $depth): string => implode('\\', array_slice($segments, 0, $depth)), range(1, count($segments) - 1));
-    }
-
-    private function isOfProject(string $name): bool
-    {
-        return array_any(array_keys($this->Ratify->Source->roots), fn (string $namespace): bool => str_starts_with($name, "$namespace\\"));
-    }
-
-    /**
-     * Names as Pest needs them. It matches by prefix, so a folder ends with `\`, and a `*` stands for the classes it matches.
-     *
-     * @param  list<string>  $names
-     * @return list<string>
-     */
-    private function names(array $names): array
-    {
-        $pestNames = [];
-
-        foreach ($names as $name) {
-            if (! $this->isOfProject($name)) {
-                $pestNames[] = $name;
-            } elseif (str_contains($name, '*')) {
-                array_push($pestNames, ...$this->matching($name));
-            } else {
-                $isFolder = ! in_array($name, $this->classes, true) && array_any($this->classes, fn (string $class): bool => str_starts_with($class, "$name\\"));
-                $pestNames[] = $isFolder ? "$name\\" : $name;
+        foreach ($Expectation->values as $attribute) {
+            if (! in_array(strtolower(ltrim($attribute, '\\')), $attributes, true)) {
+                $offenders[] = "$Subject->class is missing attribute $attribute";
             }
         }
 
-        return $pestNames;
+        return $offenders;
     }
 
-    /** @return list<string> the classes that a name with a `*` means, which includes those below it */
-    private function matching(string $name): array
+    /** @return list<string> */
+    private static function notHaveAttributes(Expected\NotHaveAttributes $Expectation, Subject $Subject): array
     {
-        return array_values(array_filter($this->classes, fn (string $class): bool => Ratify::nameMatches($name, $class)));
+        $attributes = self::attributes($Subject);
+        $offenders = [];
+
+        foreach ($Expectation->values as $attribute) {
+            if (in_array(strtolower(ltrim($attribute, '\\')), $attributes, true)) {
+                $offenders[] = "$Subject->class has attribute $attribute";
+            }
+        }
+
+        return $offenders;
+    }
+
+    /** @return list<string> */
+    private static function attributes(Subject $Subject): array
+    {
+        return array_map(fn (string $name): string => strtolower(ltrim($name, '\\')), $Subject->attributes());
+    }
+
+    /** @return list<string> */
+    private static function notHaveSuffix(Expected\NotHaveSuffix $Expectation, Subject $Subject): array
+    {
+        $offenders = [];
+
+        foreach ($Expectation->values as $suffix) {
+            if (str_ends_with((string) $Subject->class, $suffix)) {
+                $offenders[] = "$Subject->class ends with $suffix";
+            }
+        }
+
+        return $offenders;
+    }
+
+    /** @return list<string> */
+    private static function beInvokable(Subject $Subject): array
+    {
+        if (in_array('__invoke', array_map(strtolower(...), $Subject->methods()), true)) {
+            return [];
+        }
+
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).', so it is not known to be invokable'];
+        }
+
+        return ["$Subject->class is not invokable"];
+    }
+
+    /** @return list<string> */
+    private static function haveNoConstructor(Subject $Subject): array
+    {
+        if (in_array('__construct', array_map(strtolower(...), $Subject->methods()), true)) {
+            return ["$Subject->class has a constructor"];
+        }
+
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).', so it is not known to have no constructor'];
+        }
+
+        return [];
+    }
+
+    /** @return list<string> */
+    private static function haveMethods(Expected\HaveMethods $Expectation, Subject $Subject): array
+    {
+        $methods = array_map(strtolower(...), $Subject->methods());
+        $absent = array_values(array_filter(
+            $Expectation->values,
+            fn (string $method): bool => ! in_array(strtolower($method), $methods, true),
+        ));
+
+        if ($absent === []) {
+            return [];
+        }
+
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).', so it is not known to have '.implode(', ', $absent)];
+        }
+
+        return array_map(fn (string $method): string => "$Subject->class does not have method $method", $absent);
+    }
+
+    /** @return list<string> */
+    private static function haveNoPublicMethodsBesides(Expected\HaveNoPublicMethodsBesides $Expectation, Subject $Subject): array
+    {
+        $allowed = array_map(strtolower(...), $Expectation->values);
+        $offenders = [];
+
+        foreach ($Subject->publicMethods() as $method) {
+            if (! in_array(strtolower($method), $allowed, true)) {
+                $offenders[] = "$Subject->class has public method $method";
+            }
+        }
+
+        if ($offenders !== []) {
+            return $offenders;
+        }
+
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).', so it is not known to have no other public methods'];
+        }
+
+        return [];
+    }
+
+    /** @return list<string> */
+    private static function haveReturnType(Expected\HaveReturnType $Expectation, Subject $Subject): array
+    {
+        $returnTypes = $Subject->returnTypes();
+        $offenders = [];
+
+        foreach ($Expectation->on as $method) {
+            $type = $returnTypes[strtolower($method)] ?? null;
+
+            if ($type === null || ! $Expectation->matches($type)) {
+                $offenders[] = "$Subject->class::$method";
+            }
+        }
+
+        return $offenders;
+    }
+
+    /** @return list<string> */
+    private static function notBeOfKind(Expected\NotBeOfKind $Expectation, Subject $Subject): array
+    {
+        $offenders = [];
+
+        foreach ($Expectation->values as $Kind) {
+            if ($Subject->kind === $Kind) {
+                $offenders[] = "$Subject->class is a {$Kind->value}";
+            }
+        }
+
+        return $offenders;
+    }
+
+    /** @return list<string> */
+    private static function notExtend(Expected\NotExtend $Expectation, Subject $Subject): array
+    {
+        $parents = array_map(strtolower(...), $Subject->parents());
+        $offenders = [];
+
+        foreach ($Expectation->values as $parent) {
+            if (in_array(strtolower(ltrim($parent, '\\')), $parents, true)) {
+                $offenders[] = "$Subject->class extends $parent";
+            }
+        }
+
+        if ($offenders !== []) {
+            return $offenders;
+        }
+
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).', so it is not known to extend none of '.implode(', ', $Expectation->values)];
+        }
+
+        return [];
+    }
+
+    /** @return list<string> */
+    private static function notImplement(Expected\NotImplement $Expectation, Subject $Subject): array
+    {
+        $interfaces = array_map(fn (string $name): string => strtolower(ltrim($name, '\\')), $Subject->interfaces());
+        $offenders = [];
+
+        foreach ($Expectation->values as $interface) {
+            if (in_array(strtolower(ltrim($interface, '\\')), $interfaces, true)) {
+                $offenders[] = "$Subject->class implements $interface";
+            }
+        }
+
+        if ($offenders !== []) {
+            return $offenders;
+        }
+
+        if ($Subject->unresolved() !== []) {
+            return [self::unresolved($Subject).', so it is not known to implement none of '.implode(', ', $Expectation->values)];
+        }
+
+        return [];
+    }
+
+    private static function unresolved(Subject $Subject): string
+    {
+        return "$Subject->class has ancestors that were not found: ".implode(', ', $Subject->unresolved());
     }
 
     /**

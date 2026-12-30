@@ -28,13 +28,95 @@ use PHPStan\Type\ObjectType;
  * A position is that of an argument. `'values'` is what an array that is written first holds, as in `session([key => value])`, and
  * `[1, 'values']` is that, or the argument at 1, as in `put($key, $value)`. Without a position it is any argument.
  */
-final readonly class CallList
+final class CallList
 {
     /** The name of a method that is only known when the code runs. */
     public const string dynamic = '{dynamic}';
 
+    /** @var array<string, array{position: mixed}> the first function of the calls for each name in lowercase */
+    private array $functions = [];
+
+    /**
+     * @var list<array{
+     *     key: string,
+     *     basename: string,
+     *     allowed: list<array{pattern: string, star: bool, position: mixed}>,
+     *     excluded: list<string>
+     * }>
+     */
+    private array $methods = [];
+
+    /** @var array<string, array{type: ObjectType, reflection: ClassReflection|null}> */
+    private array $keys = [];
+
+    /** @var array<string, ObjectType> */
+    private array $classTypes = [];
+
+    /** @var array<string, array<string, bool>> whether the key is of the class, by the class and then the key */
+    private array $superTypes = [];
+
+    /** @var array<string, bool> */
+    private array $traitUses = [];
+
     /** @param  array<int|string, mixed>  $calls */
-    public function __construct(private Places $Places, private array $calls) {}
+    public function __construct(private readonly Places $Places, private readonly array $calls)
+    {
+        foreach ($calls as $key => $value) {
+            if (is_int($key)) {
+                if (is_string($value)) {
+                    $this->functions[strtolower($value)] ??= ['position' => null];
+                }
+
+                continue;
+            }
+
+            if (is_array($value)) {
+                $this->methods[] = self::described($key, $value);
+
+                continue;
+            }
+
+            $this->functions[strtolower($key)] ??= ['position' => $value];
+        }
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $methods
+     * @return array{
+     *     key: string,
+     *     basename: string,
+     *     allowed: list<array{pattern: string, star: bool, position: mixed}>,
+     *     excluded: list<string>
+     * }
+     */
+    private static function described(string $key, array $methods): array
+    {
+        $names = [];
+
+        foreach ($methods as $name => $value) {
+            if (! is_int($name)) {
+                $names[$name] = $value;
+            } elseif (is_string($value)) {
+                $names[$value] = null;
+            }
+        }
+
+        $allowed = [];
+        $excluded = [];
+
+        // A name such as `123` is a key as an int.
+        foreach (array_keys($names) as $name) {
+            $name = (string) $name;
+
+            if (str_starts_with($name, '!')) {
+                $excluded[] = strtolower(substr($name, 1));
+            } else {
+                $allowed[] = ['pattern' => strtolower($name), 'star' => $name === '*', 'position' => $names[$name]];
+            }
+        }
+
+        return ['key' => $key, 'basename' => Syntax::basename($key), 'allowed' => $allowed, 'excluded' => $excluded];
+    }
 
     /**
      * Refuses a key that would match nothing without a word. A place of the project is ratify's to check.
@@ -99,58 +181,62 @@ final readonly class CallList
 
     private function matchFunction(Call $Call): ?Matched
     {
-        foreach ($this->calls as $key => $value) {
-            $isListed = is_int($key) ? is_string($value) && $Call->is($value) : ! is_array($value) && $Call->is($key);
+        $name = $Call->name;
+        $entry = $name === null ? null : ($this->functions[strtolower($name)] ?? null);
 
-            if ($isListed) {
-                return new Matched("$Call->name()", is_int($key) ? null : self::position($value));
-            }
-        }
-
-        return null;
+        return $entry === null ? null : new Matched("$name()", self::position($entry['position']));
     }
 
     private function matchMethod(Call $Call): ?Matched
     {
-        $method = $Call->name ?? self::dynamic;
-        $Matched = null;
-        $Reflections = $Call->Type()?->getObjectClassReflections() ?? [];
-        $classes = $Call->classes();
+        if ($this->methods === []) {
+            return null;
+        }
 
-        foreach ($this->calls as $key => $methods) {
-            if (! is_string($key) || ! is_array($methods)) {
+        $method = $Call->name ?? self::dynamic;
+        $methodLower = strtolower($method);
+        $isNew = $Call->Node instanceof New_;
+        $candidates = [];
+
+        foreach ($this->methods as $entry) {
+            $excluded = array_any($entry['excluded'], fn (string $pattern): bool => fnmatch($pattern, $methodLower));
+
+            if ($excluded) {
+                $candidates[] = ['entry' => $entry, 'excluded' => true, 'position' => null];
+
                 continue;
             }
 
-            $class = array_find($classes, fn (string $class): bool => $this->isOf($class, $key, $Reflections, $Call));
+            // Making a thing is not yet using it, so `*` leaves `new` out.
+            $found = array_find($entry['allowed'], fn (array $allowed): bool => (! $allowed['star'] || ! $isNew) && fnmatch($allowed['pattern'], $methodLower));
+
+            if ($found !== null) {
+                $candidates[] = ['entry' => $entry, 'excluded' => false, 'position' => $found['position']];
+            }
+        }
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        $Type = $Call->Type();
+        $Reflections = $Type?->getObjectClassReflections() ?? [];
+        $classes = $Type?->getObjectClassNames() ?? [];
+        $isName = $Call->on instanceof Name;
+        $Matched = null;
+
+        foreach ($candidates as $candidate) {
+            $class = array_find($classes, fn (string $class): bool => $this->isOf($class, $candidate['entry'], $Reflections, $isName));
 
             if ($class === null) {
                 continue;
             }
 
-            $names = [];
-
-            foreach ($methods as $name => $value) {
-                if (! is_int($name)) {
-                    $names[$name] = $value;
-                } elseif (is_string($value)) {
-                    $names[$value] = null;
-                }
-            }
-
-            // A name such as `123` is a key as an int.
-            $listed = array_map(strval(...), array_keys($names));
-
-            if (Call::excludes($listed, $method)) {
+            if ($candidate['excluded']) {
                 return null;
             }
 
-            // Making a thing is not yet using it, so `*` leaves `new` out.
-            $found = array_find($listed, fn (string $name): bool => ! str_starts_with($name, '!') && ! ($name === '*' && $Call->Node instanceof New_) && Call::lists([$name], $method));
-
-            if ($found !== null) {
-                $Matched ??= new Matched($Call->Node instanceof New_ ? "new $class" : "$class::$method()", self::position($names[$found]));
-            }
+            $Matched ??= new Matched($isNew ? "new $class" : "$class::$method()", self::position($candidate['position']));
         }
 
         return $Matched;
@@ -174,30 +260,58 @@ final readonly class CallList
         throw new InvalidArgumentException('`calls` has '.var_export($value, true)." where a position is: a number, 'values', [number, 'values'] or null.");
     }
 
-    /** @param  list<ClassReflection>  $Reflections  those of the type that the call is made on */
-    private function isOf(string $class, string $key, array $Reflections, Call $Call): bool
+    /**
+     * @param  array{
+     *     key: string,
+     *     basename: string,
+     *     allowed: list<array{pattern: string, star: bool, position: mixed}>,
+     *     excluded: list<string>
+     * }  $entry
+     * @param  list<ClassReflection>  $Reflections  those of the type that the call is made on
+     */
+    private function isOf(string $class, array $entry, array $Reflections, bool $isName): bool
     {
+        $key = $entry['key'];
+
         if ($key === '*') {
             return true;
         }
 
         // A facade is also known by its global alias.
-        if ($Call->on instanceof Name && Syntax::isFacade($class, $key)) {
+        if ($isName && ($class === $key || $class === $entry['basename'])) {
             return true;
         }
 
-        $Key = new ObjectType($key);
-        $KeyReflection = $Key->getClassReflection();
+        if (! isset($this->keys[$key])) {
+            $Key = new ObjectType($key);
+            $this->keys[$key] = ['type' => $Key, 'reflection' => $Key->getClassReflection()];
+        }
+
+        $Key = $this->keys[$key]['type'];
+        $KeyReflection = $this->keys[$key]['reflection'];
 
         if ($KeyReflection === null) {
             return $this->Places->isIn($class, $key);
         }
 
         if ($KeyReflection->isTrait()) {
-            return array_any($Reflections, fn (ClassReflection $ClassReflection): bool => $ClassReflection->getName() === $class && $ClassReflection->hasTraitUse($KeyReflection->getName()));
+            $trait = $KeyReflection->getName();
+
+            foreach ($Reflections as $ClassReflection) {
+                if ($ClassReflection->getName() === $class && $this->hasTraitUse($ClassReflection, $trait)) {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        return $Key->isSuperTypeOf(new ObjectType($class))->yes();
+        return $this->superTypes[$class][$key] ??= $Key->isSuperTypeOf($this->classTypes[$class] ??= new ObjectType($class))->yes();
+    }
+
+    private function hasTraitUse(ClassReflection $ClassReflection, string $trait): bool
+    {
+        return $this->traitUses[$ClassReflection->getName()."\0".$trait] ??= $ClassReflection->hasTraitUse($trait);
     }
 
     /**

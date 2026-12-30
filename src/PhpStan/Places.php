@@ -14,13 +14,30 @@ use Zerotoprod\Ratify\Ratify;
  * In both `*` and `<Name>` are one segment, or part of one, and `**` is refused. A namespace or class is matched as ratify matches it,
  * without case.
  */
-final readonly class Places
+final class Places
 {
     /** What to say to one who writes `**`. */
     public const string anyDepth = '`**` is refused. Write a name for each depth that you mean, with a `*` for each part.';
 
+    /** @var list<string> */
+    private array $project = [];
+
+    /** @var array<string, array<string, bool>> whether the name is in the place, by the place and then the name */
+    private array $matches = [];
+
+    /** @var array<string, bool> */
+    private array $ofProject = [];
+
+    /** @var array<string, string> */
+    private array $expressions = [];
+
     /** @param  list<string>  $namespaces  those of the project */
-    public function __construct(public string $root = '', private array $namespaces = []) {}
+    public function __construct(public readonly string $root = '', array $namespaces = [])
+    {
+        foreach ($namespaces as $namespace) {
+            $this->project[] = strtolower($namespace.'\\');
+        }
+    }
 
     /** @param  list<string>|string|null  $names  one name of the place, or all */
     public function isIn(array|string|null $names, string ...$patterns): bool
@@ -30,19 +47,21 @@ final readonly class Places
         return array_any($patterns, function (string $pattern) use ($names): bool {
             // Ratify would take `**` for `*` without a word.
             if (! self::isPath($pattern) && ! str_contains($pattern, '**')) {
-                return array_any($names, fn (string $name): bool => Ratify::nameMatches($pattern, $name));
+                return array_any($names, fn (string $name): bool => $this->matches[$pattern][$name] ??= Ratify::nameMatches($pattern, $name));
             }
 
-            $expression = $this->expression($pattern);
+            $expression = $this->expressions[$pattern] ??= $this->expression($pattern);
 
-            return array_any($names, fn (string $name): bool => preg_match($expression, $name) === 1);
+            return array_any($names, fn (string $name): bool => $this->matches[$pattern][$name] ??= preg_match($expression, $name) === 1);
         });
     }
 
     /** Whether the name is in a namespace of the project, where what is not there is reported by ratify. */
     public function isOfProject(string $name): bool
     {
-        return array_any($this->namespaces, fn (string $namespace): bool => str_starts_with(strtolower(ltrim($name, '\\').'\\'), strtolower($namespace.'\\')));
+        $normalized = strtolower(ltrim($name, '\\').'\\');
+
+        return $this->ofProject[$name] ??= array_any($this->project, fn (string $prefix): bool => str_starts_with($normalized, $prefix));
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Zerotoprod\RatifyPlugins\PestArch;
 
+use Zerotoprod\Ratify\Checks;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Problem;
 use Zerotoprod\Ratify\Ratify;
@@ -9,7 +10,7 @@ use Zerotoprod\Ratify\Requirement;
 use Zerotoprod\Ratify\Subject;
 
 /**
- * The tests of a definition: one for what is wrong with it, and one for each rule. Pest binds each closure to a test, so none may name `self`.
+ * The tests of a definition: one for what is wrong with it, and one for each rule that Pest can check. Pest binds each closure to a test, so none may name `self`.
  *
  * @internal
  */
@@ -23,25 +24,22 @@ final readonly class RuleTests
             expect($problems)->toBeEmpty(Expectations::listed('Correct these in ratify.php, or in the folders that it names.', $problems));
         });
 
-        $classes = [];
+        $PestArch = $Ratify->tool(PestArch::class);
 
-        foreach ($Ratify->Subjects->all() as $Subject) {
-            if ($Subject->class !== null) {
-                $classes[$Subject->class] = $Subject;
-            }
-        }
-
-        $Expectations = new Expectations($Ratify, array_keys($classes));
-
-        foreach (self::asked($Ratify) as $rule => $asked) {
+        foreach ($Ratify->rulesFor($PestArch) as $rule) {
             // Void, as an expectation that is returned is checked only after the test, which then passes.
-            arch($rule, function () use ($Expectations, $asked): void {
-                foreach ($asked as [$Expectation, $classes, $files]) {
-                    // Pest knows classes, so it would pass a file without one.
-                    expect($files)->toBeEmpty(Expectations::listed('Pest cannot check a file that declares no class.', $files));
+            arch($rule, function () use ($Ratify, $PestArch, $rule): void {
+                $Expectations = new Expectations($Ratify);
+                $asked = RuleTests::asked($Ratify->checksForRule($PestArch, $rule));
 
-                    if ($classes !== []) {
-                        $Expectations->check($Expectation, array_values($classes));
+                foreach ($asked as $expectations) {
+                    foreach ($expectations as [$Expectation, $subjects, $files]) {
+                        // Pest knows classes, so it would pass a file without one.
+                        expect($files)->toBeEmpty(Expectations::listed('Pest cannot check a file that declares no class.', $files));
+
+                        if ($subjects !== []) {
+                            $Expectations->check($Expectation, array_values($subjects));
+                        }
                     }
                 }
             });
@@ -49,16 +47,16 @@ final readonly class RuleTests
     }
 
     /**
-     * @return array<string, array<string, array{Expectation, array<string, string>, array<string, string>}>> by rule, then by expectation,
-     *                                                                                                        each with the classes that are
-     *                                                                                                        held to it, and the files that
-     *                                                                                                        have none, without what is exempt
+     * @return array<string, array<string, array{Expectation, array<string, Subject>, array<string, string>}>> by rule, then by expectation,
+     *                                                                                                         each with the subjects that are
+     *                                                                                                         held to it, and the files that
+     *                                                                                                         have none, without what is exempt
      */
-    private static function asked(Ratify $Ratify): array
+    public static function asked(Checks $Checks): array
     {
         $tests = [];
 
-        foreach ($Ratify->allChecksFor($Ratify->tool(PestArch::class))->requirements as $Bound) {
+        foreach ($Checks->requirements as $Bound) {
             $expectation = json_encode($Bound->Expectation, JSON_THROW_ON_ERROR);
             $tests[$Bound->rule][$expectation] ??= [$Bound->Expectation, [], []];
             $class = self::classOf($Bound);
@@ -66,7 +64,7 @@ final readonly class RuleTests
             if ($class === null) {
                 $tests[$Bound->rule][$expectation][2][$Bound->Subject->path] = $Bound->Subject->path;
             } else {
-                $tests[$Bound->rule][$expectation][1][$class] = $class;
+                $tests[$Bound->rule][$expectation][1][$class] = $Bound->Subject;
             }
         }
 

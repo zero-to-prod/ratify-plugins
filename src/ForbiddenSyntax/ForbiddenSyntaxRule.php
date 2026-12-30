@@ -5,7 +5,6 @@ namespace Zerotoprod\RatifyPlugins\ForbiddenSyntax;
 use InvalidArgumentException;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassLike;
-use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use Zerotoprod\RatifyPlugins\PhpStan\ClassMatcher;
 use Zerotoprod\RatifyPlugins\PhpStan\FileCheck;
@@ -41,7 +40,7 @@ final readonly class ForbiddenSyntaxRule implements FileCheck
 
         return array_map(
             fn (Node $Node): Finding => new Finding($Node->getStartLine(), $this->instead),
-            new NodeFinder()->find($nodes, $this->isForbidden(...)),
+            Syntax::finder()->find($nodes, $this->isForbidden(...)),
         );
     }
 

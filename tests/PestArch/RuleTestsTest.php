@@ -2,6 +2,7 @@
 
 use Pest\Arch\Support\UserDefinedFunctions;
 use Tests\PestArch\PlantedProject;
+use Zerotoprod\Ratify\ClassesIn;
 use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Expectations\BeFinal;
@@ -46,15 +47,15 @@ it('passes and fails a rule that no shape can write', function (string $declarat
     ]);
 })->with(['kept' => ['final', true], 'broken' => ['', false]]);
 
-it('fails for a rule that selects nothing, unless it may', function (bool $optional) {
+it('registers a passing test for a rule that selects nothing, unless it may', function (bool $optional) {
     expect(PlantedProject::results(countingProject('final'), [new PestArch, countables($optional, 'ArrayAccess')]))
-        ->toMatchArray(['it has no problems in the definition' => $optional]);
+        ->toMatchArray(['countables' => true, 'it has no problems in the definition' => $optional]);
 })->with(['required' => false, 'optional' => true]);
 
-it('leaves out what a rule is exempt from', function () {
+it('passes when all its classes are exempt', function () {
     $results = PlantedProject::results(countingProject(''), [new PestArch, countables(), new Exempt('Acme\Planted\One\CountsThing', from: 'countables', because: 'A test.')]);
 
-    expect($results)->not->toHaveKey('countables')->and($results['it has no problems in the definition'])->toBeTrue();
+    expect($results)->toMatchArray(['countables' => true, 'it has no problems in the definition' => true]);
 });
 
 it('asks all that a rule expects in its one test', function () {
@@ -104,6 +105,19 @@ it('fails for a file without a class that something is asked of', function () {
     );
 
     expect($results['unused'])->toBeFalse();
+});
+
+it('does not read unrelated files when only one rule is selected', function () {
+    $results = PlantedProject::results(
+        [
+            'src/One/Subject.php' => "<?php\n\nnamespace Acme\\Planted\\One;\n\nfinal class Subject {}\n",
+            'src/Two/Broken.php' => '<?php class {',
+        ],
+        [new PestArch, new ClassesIn('Acme\Planted\One', must: new BeFinal)],
+        'beFinal',
+    );
+
+    expect($results)->toBe(['Acme\Planted\One.beFinal' => true]);
 });
 
 it('fails for what breaks a rule that a plugin brings', function (bool $isBroken) {

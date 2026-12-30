@@ -276,6 +276,16 @@ If your other tests load files that declare functions, you should invoke the `li
 PestArch::listFunctions();
 ```
 
+Rules are registered from the definition without reading the project. A rule that Pest cannot check at all, such as one whose expectations are checked only by another tool, has no Pest test. A rule that matches no classes, or whose classes are all exempt, still registers a test that passes. Filtering a run to one rule (`--filter`) reads only what that rule needs; the definition test and `EveryClass` rules may still read the whole project.
+
+Shape expectations are checked directly from Ratify's parsed metadata. This keeps their results consistent with Ratify's documentation:
+
+- `Extend` requires an ancestor; a class does not extend itself.
+- `UseTraits` includes traits used by traits, at any depth.
+- Method names in `HaveMethods` and `HaveNoPublicMethodsBesides` are compared without case, and the methods PHP gives every enum (`cases`, `from`, `tryFrom`) do not count.
+- `HaveReturnType` only considers methods written in the declaration, not inherited ones.
+- When an ancestor, interface, or trait cannot be found, checks that depend on it fail closed instead of passing silently. Name, kind, final, readonly, own attributes, and own return types are still checked from what is known.
+
 <a name="forbidding-text"></a>
 #### Forbidding Text
 

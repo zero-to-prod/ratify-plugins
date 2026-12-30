@@ -206,6 +206,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         return [
             self::service(Places::class, ['root' => $Ratify->root, 'namespaces' => array_keys($Ratify->Source->roots)]),
             self::service(Reflection::class, []),
+            self::service(TokenCache::class, []),
             ...array_map(
                 fn (PhpStanService $PhpStanService): array => self::service($PhpStanService->class, $PhpStanService->arguments),
                 $Ratify->all(PhpStanService::class),

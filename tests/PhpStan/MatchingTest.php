@@ -95,6 +95,38 @@ it('knows what is of the project', function () {
         ->and(places()->isOfProject('Acme\Fixtures\Gone'))->toBeFalse();
 });
 
+it('keeps what it has matched for another rule', function () {
+    $places = new Places('/root', ['Acme\Fixture', 'Acme\Other']);
+
+    expect($places->isIn('Acme\Fixture\Values\Money', 'Acme\Fixture'))->toBeTrue()
+        ->and($places->isIn('Acme\Fixture\Values\Money', 'Acme\Fixture'))->toBeTrue()
+        ->and($places->isIn('Acme\Fixture\Values\Money', 'Acme\Other'))->toBeFalse()
+        ->and($places->isIn('Acme\Fixture\Values\Money', 'Acme\Other'))->toBeFalse()
+        ->and($places->isIn(null, 'Acme\Fixture'))->toBeFalse()
+        ->and($places->isIn(['/root/app/a.php', '/root/other/a.php'], 'app/*.php'))->toBeTrue()
+        ->and($places->isIn(['/root/app/b.php', '/root/other/b.php'], 'app/*.php'))->toBeTrue()
+        ->and($places->isIn('/root/other/a.php', 'app/*.php'))->toBeFalse()
+        ->and($places->isIn('/root/other/a.php', 'app/*.php'))->toBeFalse();
+});
+
+it('refuses ** when it is asked, not when the places are made', function () {
+    $places = new Places('/root');
+
+    expect(fn () => $places->isIn('/root/a/b.php', 'app/**'))->toThrow(InvalidArgumentException::class, 'A place has /root/app/**.')
+        ->and(fn () => $places->isIn('/root/a/b.php', 'app/**'))->toThrow(InvalidArgumentException::class, 'A place has /root/app/**.');
+});
+
+it('normalizes the names of the project once', function () {
+    $places = new Places('/root', ['Acme\Fixture', 'Acme\Other']);
+
+    expect($places->isOfProject('\acme\fixture\Gone'))->toBeTrue()
+        ->and($places->isOfProject('\acme\fixture\Gone'))->toBeTrue()
+        ->and($places->isOfProject('Acme\Other\Gone'))->toBeTrue()
+        ->and($places->isOfProject('Vendor\Gone'))->toBeFalse()
+        ->and($places->isOfProject('Vendor\Gone'))->toBeFalse()
+        ->and((new Places)->isOfProject('Acme\Fixture\Gone'))->toBeFalse();
+});
+
 it('asks a check only where in and except say', function (?array $in, array $except, string $file, bool $isAsked) {
     /**
      * @var list<string>|null $in

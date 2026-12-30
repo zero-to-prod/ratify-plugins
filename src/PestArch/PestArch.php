@@ -4,6 +4,7 @@ namespace Zerotoprod\RatifyPlugins\PestArch;
 
 use InvalidArgumentException;
 use Pest\Arch\Support\UserDefinedFunctions;
+use WeakMap;
 use Zerotoprod\Ratify\Checker;
 use Zerotoprod\Ratify\DisabledRule;
 use Zerotoprod\Ratify\Expectation;
@@ -72,15 +73,35 @@ final readonly class PestArch implements Checker, OwnsRules
      */
     public static function tests(Ratify $Ratify): array
     {
-        $tests = [];
+        /** @var WeakMap<Ratify, array<string, ArchTest>> $tests */
+        static $tests = new WeakMap;
+
+        if (isset($tests[$Ratify])) {
+            return $tests[$Ratify];
+        }
+
+        $found = [];
 
         foreach ($Ratify->all(ArchTest::class) as $ArchTest) {
             $key = $ArchTest->key();
-            $key !== self::phpPreset && ! isset($tests[$key]) || throw new InvalidArgumentException("Two arch tests are named $key. Rename one.");
-            $tests[$key] = $ArchTest;
+            $key !== self::phpPreset && ! isset($found[$key]) || throw new InvalidArgumentException("Two arch tests are named $key. Rename one.");
+            $found[$key] = $ArchTest;
         }
 
-        return $tests;
+        return $tests[$Ratify] = $found;
+    }
+
+    /** @return list<DisabledRule> */
+    private function disabledRules(Ratify $Ratify): array
+    {
+        /** @var WeakMap<Ratify, list<DisabledRule>> $disabled */
+        static $disabled = new WeakMap;
+
+        if (isset($disabled[$Ratify])) {
+            return $disabled[$Ratify];
+        }
+
+        return $disabled[$Ratify] = $Ratify->disabledRulesFor($this);
     }
 
     /** @return list<string> where an arch test is off, as whole paths */
@@ -88,7 +109,7 @@ final readonly class PestArch implements Checker, OwnsRules
     {
         return array_values(array_map(
             fn (DisabledRule $Off): string => "$Ratify->root/$Off->path",
-            array_filter($Ratify->disabledRulesFor($this), fn (DisabledRule $Off): bool => $Off->rule === $rule),
+            array_filter($this->disabledRules($Ratify), fn (DisabledRule $Off): bool => $Off->rule === $rule),
         ));
     }
 
@@ -101,7 +122,7 @@ final readonly class PestArch implements Checker, OwnsRules
     {
         $ignored = [];
 
-        foreach ($Ratify->disabledRulesFor($this) as $Off) {
+        foreach ($this->disabledRules($Ratify) as $Off) {
             if ($Off->rule !== $rule) {
                 continue;
             }

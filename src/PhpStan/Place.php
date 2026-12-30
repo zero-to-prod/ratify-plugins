@@ -4,7 +4,6 @@ namespace Zerotoprod\RatifyPlugins\PhpStan;
 
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassLike;
-use PhpParser\NodeFinder;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 
@@ -34,7 +33,7 @@ final readonly class Place
     {
         return [$namespace, $file, ...array_values(array_map(
             fn (ClassLike $ClassLike): string => $ClassLike->name === null ? '' : (string) $ClassLike->namespacedName,
-            new NodeFinder()->findInstanceOf($nodes, ClassLike::class),
+            Syntax::find($nodes, ClassLike::class),
         ))];
     }
 }

@@ -31,7 +31,15 @@ final readonly class Syntax
      */
     public static function find(array $nodes, string $class): array
     {
-        return new NodeFinder()->findInstanceOf($nodes, $class);
+        return self::finder()->findInstanceOf($nodes, $class);
+    }
+
+    /** The one finder of every search: it has no state of its own. */
+    public static function finder(): NodeFinder
+    {
+        static $finder = new NodeFinder;
+
+        return $finder;
     }
 
     /**

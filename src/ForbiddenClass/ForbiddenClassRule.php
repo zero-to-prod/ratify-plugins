@@ -70,29 +70,28 @@ final readonly class ForbiddenClassRule implements FileCheck
      */
     private function names(array $nodes): array
     {
+        $groupUses = [];
         $names = [];
         $skipped = [];
 
-        foreach (Syntax::find($nodes, GroupUse::class) as $GroupUse) {
-            $skipped[spl_object_id($GroupUse->prefix)] = true;
+        Syntax::finder()->find($nodes, function (Node $Node) use (&$groupUses, &$names, &$skipped): bool {
+            if ($Node instanceof GroupUse) {
+                $skipped[spl_object_id($Node->prefix)] = true;
 
-            foreach ($GroupUse->uses as $UseItem) {
-                $skipped[spl_object_id($UseItem->name)] = true;
-                $names[] = ["$GroupUse->prefix\\$UseItem->name", $UseItem->getStartLine()];
+                foreach ($Node->uses as $UseItem) {
+                    $skipped[spl_object_id($UseItem->name)] = true;
+                    $groupUses[] = ["$Node->prefix\\$UseItem->name", $UseItem->getStartLine()];
+                }
+            } elseif ($Node instanceof Expr\FuncCall || $Node instanceof Expr\ConstFetch) {
+                // The name of a function or constant may read like that of a class.
+                $skipped[spl_object_id($Node->name)] = true;
+            } elseif ($Node instanceof Name && ! isset($skipped[spl_object_id($Node)])) {
+                $names[] = [$Node->toString(), $Node->getStartLine()];
             }
-        }
 
-        // The name of a function or constant may read like that of a class.
-        foreach ([...Syntax::find($nodes, Expr\FuncCall::class), ...Syntax::find($nodes, Expr\ConstFetch::class)] as $Expr) {
-            $skipped[spl_object_id($Expr->name)] = true;
-        }
+            return false;
+        });
 
-        foreach (Syntax::find($nodes, Name::class) as $Name) {
-            if (! isset($skipped[spl_object_id($Name)])) {
-                $names[] = [$Name->toString(), $Name->getStartLine()];
-            }
-        }
-
-        return $names;
+        return [...$groupUses, ...$names];
     }
 }

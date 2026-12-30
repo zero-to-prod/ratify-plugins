@@ -22,11 +22,12 @@ final readonly class PlantedProject
     /**
      * @param  array<string, string>  $files  what is planted, by path. `src/` is the namespace `Acme\Planted`
      * @param  list<Contribution|Preset|Exempt|CodeLivesIn>  $define  the tools, what brings the arch tests, and what is asked
+     * @param  string|null  $filter  what Pest is to select, as `--filter`
      * @return array<string, bool> whether each test passes, by its key or name
      *
      * @throws RuntimeException when Pest did not run them
      */
-    public static function results(array $files, array $define): array
+    public static function results(array $files, array $define, ?string $filter = null): array
     {
         $root = sys_get_temp_dir().'/planted-'.bin2hex(random_bytes(8));
 
@@ -37,7 +38,11 @@ final readonly class PlantedProject
 
         try {
             $Process = new Process(
-                [PHP_BINARY, 'vendor/bin/pest', '--no-tia', "--log-junit=$root/results.xml", __DIR__.'/Fixtures/planted.php'],
+                [
+                    PHP_BINARY, 'vendor/bin/pest', '--no-tia', "--log-junit=$root/results.xml",
+                    ...($filter === null ? [] : ["--filter=$filter"]),
+                    __DIR__.'/Fixtures/planted.php',
+                ],
                 Project::root(),
                 ['PLANTED_PROJECT' => $root, 'PLANTED_COVERAGE' => self::isCovered() ? "$root/coverage" : ''],
                 timeout: 120,
