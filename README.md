@@ -436,6 +436,22 @@ A class constant whose string value is its own name, such as `const type = 'type
 new ConstKeys(name: 'constKeys', in: [Layer::app], except: [Layer::sources]),
 ```
 
+<a name="forbidden-array-key"></a>
+#### ForbiddenArrayKey
+
+String literals are not written as array keys in array access, in arrays given to builders, or in returned arrays. Name the key with an expression, such as a case of an enum:
+
+```php
+new ForbiddenArrayKey(
+    in: [Layer::app],
+    name: 'sourceKeys',
+    builders: ['from' => 0],
+    instead: 'Write the key as a case of Source, as Source::key->value.',
+),
+```
+
+`builders` maps call names to the position of their array argument (`[]` disables builder checks). `returns` and `access` turn off returned-array and `$array['key']` checks.
+
 <a name="forbidden-call"></a>
 #### ForbiddenCall
 
@@ -857,6 +873,7 @@ For convenience, the following table lists the arguments that are accepted by ea
 | `ConstKeys` | `name`, `in`, `except`, `mayMatchNothing`, `identifier` |
 | `EveryArgument` | `calls`, `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `parameters`, `required`, `identifier` |
 | `ExpectationArgument` | `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `expectations`, `with`, `position`, `minArguments`, `parameters`, `identifier` |
+| `ForbiddenArrayKey` | `in`, `instead`, `name`, `except`, `mayMatchNothing`, `builders`, `returns`, `access`, `identifier` |
 | `ForbiddenCall` | `calls`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `minArguments`, `identifier` |
 | `ForbiddenClass` | `classes`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
 | `ForbiddenComment` | `matching`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |

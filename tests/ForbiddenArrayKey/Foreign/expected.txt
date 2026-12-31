@@ -1,0 +1,1 @@
+Domain/UseCases/ForbiddenArrayKeyRule.php:9 shop.sourceKeys
