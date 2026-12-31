@@ -427,6 +427,15 @@ new CaseAttributes(
 ),
 ```
 
+<a name="const-keys"></a>
+#### ConstKeys
+
+A class constant whose string value is its own name, such as `const type = 'type'`, is a key written as a constant. Declare it as a case of an enum instead:
+
+```php
+new ConstKeys(name: 'constKeys', in: [Layer::app], except: [Layer::sources]),
+```
+
 <a name="forbidden-call"></a>
 #### ForbiddenCall
 
@@ -827,6 +836,7 @@ For convenience, the following table lists the arguments that are accepted by ea
 | Plugin | Arguments |
 | --- | --- |
 | `AllowedType` | `types`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `targets`, `lists`, `methods` |
+| `ConstKeys` | `name`, `in`, `except`, `mayMatchNothing`, `identifier` |
 | `EveryArgument` | `calls`, `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `parameters`, `required`, `identifier` |
 | `ForbiddenCall` | `calls`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `minArguments`, `identifier` |
 | `ForbiddenClass` | `classes`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |

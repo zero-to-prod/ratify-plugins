@@ -1,0 +1,1 @@
+Domain/UseCases/ConstKeysRule.php:7 shop.constKeys
