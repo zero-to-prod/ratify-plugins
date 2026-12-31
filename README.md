@@ -584,6 +584,22 @@ These plugins are in the `Zerotoprod\RatifyPlugins\Laravel` namespace. The `Lara
 > [!NOTE]
 > In the examples below, `Laravel` and `Calls` are imported with `use Zerotoprod\RatifyPlugins\Laravel\Calls as Laravel;` and `use Zerotoprod\RatifyPlugins\Calls;`. If your project does not have all of the `illuminate` packages, list the classes that are missing in `mayMatchNothing`.
 
+<a name="branch-log"></a>
+#### BranchLog
+
+Every branch of an `if`, `elseif` or `else` starts with a log, so the trace shows which way the code went. By default the Laravel `logger()` helper, the `Log` facade, and the level methods (`emergency`, `alert`, `critical`, `error`, `warning`, `notice`, `info`, `debug`, `log`) count:
+
+```php
+new BranchLog(in: [Layer::actions, Layer::controllers, Layer::middleware]),
+
+new BranchLog(
+    in: [Layer::actions],
+    calls: ['logger' => null, Log::class => ['info'], 'App\Actions' => ['Log*Action']],
+),
+```
+
+`calls` takes the standard [calls](#calls) format and replaces the defaults.
+
 <a name="forbidden-column-string"></a>
 #### ForbiddenColumnString
 

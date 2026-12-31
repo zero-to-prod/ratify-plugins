@@ -1,6 +1,7 @@
 {
     "preset": "laravel",
     "exclude": [
+        "tests/BranchLog/Fixtures",
         "tests/EveryArgument/Fixtures",
         "tests/ForbiddenCall/Fixtures",
         "tests/ForbiddenClass/Fixtures",
@@ -29,6 +30,7 @@
         "tests/Routes/Fixtures",
         "tests/Storage/Fixtures",
         "tests/AllowedType/Foreign",
+        "tests/BranchLog/Foreign",
         "tests/EveryArgument/Foreign",
         "tests/ForbiddenCall/Foreign",
         "tests/ForbiddenClass/Foreign",

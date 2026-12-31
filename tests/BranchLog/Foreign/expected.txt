@@ -1,0 +1,3 @@
+Domain/UseCases/BranchLogRule.php:5 shop.noLogging
+Domain/UseCases/BranchLogRule.php:11 shop.branchLog
+Domain/UseCases/BranchLogRule.php:16 shop.noLogging
