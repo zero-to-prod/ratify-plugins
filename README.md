@@ -402,6 +402,20 @@ The following plugins name no framework. Those that take a name may be registere
 > [!NOTE]
 > The docblock of each plugin's constructor describes all of its arguments. If an argument would silently cause a rule to report less, such as a misspelled option, the argument will be refused.
 
+<a name="case-attributes"></a>
+#### CaseAttributes
+
+Every case of an enum in these places carries one of the attributes that say what it is. An enum carrying one of the `unless` attributes exempts all its cases:
+
+```php
+new CaseAttributes(
+    attributes: [ArbitraryProperty::class, Composed::class, Derived::class, Column::class],
+    name: 'caseAttributes',
+    in: [Layer::sources],
+    unless: [ConfigKeys::class],
+),
+```
+
 <a name="forbidden-call"></a>
 #### ForbiddenCall
 
