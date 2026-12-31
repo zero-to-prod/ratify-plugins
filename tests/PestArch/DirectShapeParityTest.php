@@ -31,6 +31,7 @@ use Zerotoprod\Ratify\Expectations\NotUse;
 use Zerotoprod\Ratify\Expectations\OrderParametersBy;
 use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\Expectations\UseTraits;
+use Zerotoprod\Ratify\IncompleteSubject;
 use Zerotoprod\Ratify\Kind;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\Ratify\Selectors\In;
@@ -163,6 +164,62 @@ it('checks repeatedly for one definition without keeping state between attempts'
     expect(fn () => $second->check($Expectation, [$failing]))->toThrow(ExpectationFailedException::class);
 });
 
+it('reuses cached subject views between checks and expectations instances', function () {
+    $Ratify = new Ratify(Project::root().'/tests/Project', [], ['Acme\Fixture' => 'app']);
+    $Subject = directSubject('Acme\Planted\One\Subject', [
+        'parents' => ['Acme\Planted\Base'],
+        'interfaces' => ['Acme\Planted\Contract'],
+        'traits' => ['Acme\Planted\Helps'],
+        'attributes' => ['Acme\Planted\Mark'],
+        'methods' => ['handle'],
+        'publicMethods' => ['handle'],
+        'returnTypes' => ['handle' => 'string'],
+    ]);
+    $checks = [
+        new Extend('Acme\Planted\Base'),
+        new Implement('Acme\Planted\Contract'),
+        new UseTraits('Acme\Planted\Helps'),
+        new HaveAttributes('Acme\Planted\Mark'),
+        new HaveMethods('HANDLE'),
+        new HaveNoPublicMethodsBesides(['HANDLE']),
+        new HaveReturnType('string', on: 'handle'),
+        new NotExtend('Acme\Planted\Other'),
+        new NotImplement('Acme\Planted\Other'),
+    ];
+    $first = new Expectations($Ratify);
+    $second = new Expectations($Ratify);
+
+    foreach ($checks as $Expectation) {
+        $first->check($Expectation, [$Subject]);
+        $first->check($Expectation, [$Subject]);
+        $second->check($Expectation, [$Subject]);
+    }
+
+    expect(fn () => $second->check(new HaveMethods('missing'), [$Subject]))
+        ->toThrow(ExpectationFailedException::class)
+        ->and(fn () => $second->check(new HaveReturnType('string', on: 'missing'), [$Subject]))
+        ->toThrow(ExpectationFailedException::class);
+});
+
+it('reads only the fields that a check asks of a partial subject', function () {
+    $Ratify = new Ratify(Project::root().'/tests/Project', [], ['Acme\Fixture' => 'app']);
+    $Subject = new Subject(
+        path: 'src/Acme/Planted/Partial.php',
+        class: 'Acme\Planted\Partial',
+        kind: Kind::Class_,
+        parents: ['Acme\Planted\Base'],
+    );
+    $Expectations = new Expectations($Ratify);
+
+    $Expectations->check(new Extend('Acme\Planted\Base'), [$Subject]);
+
+    expect(fn () => $Expectations->check(new HaveMethods('handle'), [$Subject]))
+        ->toThrow(IncompleteSubject::class)
+        ->and(fn () => $Expectations->check(new HaveAttributes('Acme\Mark'), [$Subject]))->toThrow(IncompleteSubject::class);
+
+    $Expectations->check(new Extend('Acme\Planted\Base'), [$Subject]);
+});
+
 it('does not let a class extend itself, and lets it extend an ancestor', function () {
     $Subject = directSubject('Acme\Planted\Child', ['parents' => ['Acme\Planted\Base']]);
 
@@ -210,6 +267,19 @@ it('checks attributes without case or a leading slash, and only on the declarati
     expect(directFailure(new HaveAttributes('\acme\planted\support\mark'), $Subject))->toBeNull()
         ->and(directFailure(new NotHaveAttributes('ACME\PLANTED\SUPPORT\MARK'), $Subject))->toContain('has attribute')
         ->and(directFailure(new HaveAttributes('Acme\Planted\Support\Missing'), $Subject))->toContain('missing attribute');
+});
+
+it('matches interfaces and traits without case or a leading slash', function () {
+    $Subject = directSubject('Acme\Planted\One\Subject', [
+        'interfaces' => ['Acme\Planted\Support\Contract'],
+        'traits' => ['Acme\Planted\Support\Helps'],
+    ]);
+
+    expect(directFailure(new Implement('\acme\planted\support\contract'), $Subject))->toBeNull()
+        ->and(directFailure(new Implement('ACME\PLANTED\SUPPORT\MISSING'), $Subject))->toContain('does not implement')
+        ->and(directFailure(new NotImplement('ACME\PLANTED\SUPPORT\CONTRACT'), $Subject))->toContain('implements ACME\PLANTED\SUPPORT\CONTRACT')
+        ->and(directFailure(new UseTraits('\acme\planted\support\helps'), $Subject))->toBeNull()
+        ->and(directFailure(new NotImplement('\acme\planted\support\contract'), $Subject))->toContain('implements');
 });
 
 it('checks return types only on methods written in the declaration', function () {

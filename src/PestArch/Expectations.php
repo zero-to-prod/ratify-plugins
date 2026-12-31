@@ -103,14 +103,14 @@ final readonly class Expectations
                 $Expectation instanceof Expected\ExtendNothing => self::extendNothing($Subject),
                 $Expectation instanceof Expected\Implement => self::named(
                     $Expectation->values,
-                    $Subject->interfaces(),
+                    self::interfacesSet($Subject),
                     fn (string $missing): string => "$Subject->class does not implement $missing",
                     $Subject,
                     'implement',
                 ),
                 $Expectation instanceof Expected\UseTraits => self::named(
                     $Expectation->values,
-                    $Subject->traits(),
+                    self::traitsSet($Subject),
                     fn (string $missing): string => "$Subject->class does not use $missing",
                     $Subject,
                     'use',
@@ -159,14 +159,116 @@ final readonly class Expectations
         return $position === false ? $class : substr($class, $position + 1);
     }
 
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $read
+     * @return T
+     */
+    private static function normalized(Subject $Subject, string $field, Closure $read): mixed
+    {
+        /** @var WeakMap<Subject, array<string, mixed>> $cache */
+        static $cache = new WeakMap;
+
+        $fields = $cache[$Subject] ?? [];
+
+        if (array_key_exists($field, $fields)) {
+            return $fields[$field];
+        }
+
+        $fields[$field] = $read();
+        $cache[$Subject] = $fields;
+
+        return $fields[$field];
+    }
+
+    private static function loweredName(string $name): string
+    {
+        return strtolower(ltrim($name, '\\'));
+    }
+
+    /** @return list<string> */
+    private static function parents(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'parents', fn (): array => array_map(strtolower(...), $Subject->parents()));
+    }
+
+    /** @return array<string, true> */
+    private static function parentsSet(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'parentsSet', fn (): array => array_fill_keys(self::parents($Subject), true));
+    }
+
+    /** @return list<string> */
+    private static function interfaces(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'interfaces', fn (): array => array_map(self::loweredName(...), $Subject->interfaces()));
+    }
+
+    /** @return array<string, true> */
+    private static function interfacesSet(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'interfacesSet', fn (): array => array_fill_keys(self::interfaces($Subject), true));
+    }
+
+    /** @return list<string> */
+    private static function traits(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'traits', fn (): array => array_map(self::loweredName(...), $Subject->traits()));
+    }
+
+    /** @return array<string, true> */
+    private static function traitsSet(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'traitsSet', fn (): array => array_fill_keys(self::traits($Subject), true));
+    }
+
+    /** @return list<string> */
+    private static function methods(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'methods', fn (): array => array_map(strtolower(...), $Subject->methods()));
+    }
+
+    /** @return array<string, true> */
+    private static function methodsSet(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'methodsSet', fn (): array => array_fill_keys(self::methods($Subject), true));
+    }
+
+    /** @return array<string, string> lowercased name to original name */
+    private static function publicMethods(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'publicMethods', function () use ($Subject): array {
+            $methods = [];
+
+            foreach ($Subject->publicMethods() as $method) {
+                $methods[strtolower($method)] = $method;
+            }
+
+            return $methods;
+        });
+    }
+
+    /** @return array<string, string> */
+    private static function returnTypes(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'returnTypes', fn (): array => $Subject->returnTypes());
+    }
+
+    /** @return list<string> */
+    private static function unresolvedList(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'unresolved', fn (): array => $Subject->unresolved());
+    }
+
     /** @return list<string> */
     private static function extend(Expected\Extend $Expectation, Subject $Subject): array
     {
-        if (in_array(strtolower($Expectation->value), array_map(strtolower(...), $Subject->parents()), true)) {
+        if (isset(self::parentsSet($Subject)[strtolower($Expectation->value)])) {
             return [];
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).", so it is not known to extend $Expectation->value"];
         }
 
@@ -177,12 +279,13 @@ final readonly class Expectations
     private static function extendNothing(Subject $Subject): array
     {
         $offenders = [];
+        $parents = $Subject->parents();
 
-        if ($Subject->parents() !== []) {
-            $offenders[] = "$Subject->class extends ".implode(', ', $Subject->parents());
+        if ($parents !== []) {
+            $offenders[] = "$Subject->class extends ".implode(', ', $parents);
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             $offenders[] = self::unresolved($Subject);
         }
 
@@ -191,22 +294,21 @@ final readonly class Expectations
 
     /**
      * @param  list<string>  $wanted
-     * @param  list<string>  $known
+     * @param  array<string, true>  $known
      * @return list<string>
      */
     private static function named(array $wanted, array $known, Closure $missing, Subject $Subject, string $verb): array
     {
-        $known = array_map(fn (string $name): string => strtolower(ltrim($name, '\\')), $known);
         $absent = array_values(array_filter(
             $wanted,
-            fn (string $name): bool => ! in_array(strtolower(ltrim($name, '\\')), $known, true),
+            fn (string $name): bool => ! isset($known[self::loweredName($name)]),
         ));
 
         if ($absent === []) {
             return [];
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).', so it is not known to '.$verb.' '.implode(', ', $absent)];
         }
 
@@ -216,11 +318,11 @@ final readonly class Expectations
     /** @return list<string> */
     private static function haveAttributes(Expected\HaveAttributes $Expectation, Subject $Subject): array
     {
-        $attributes = self::attributes($Subject);
+        $attributes = self::attributesSet($Subject);
         $offenders = [];
 
         foreach ($Expectation->values as $attribute) {
-            if (! in_array(strtolower(ltrim($attribute, '\\')), $attributes, true)) {
+            if (! isset($attributes[self::loweredName($attribute)])) {
                 $offenders[] = "$Subject->class is missing attribute $attribute";
             }
         }
@@ -231,11 +333,11 @@ final readonly class Expectations
     /** @return list<string> */
     private static function notHaveAttributes(Expected\NotHaveAttributes $Expectation, Subject $Subject): array
     {
-        $attributes = self::attributes($Subject);
+        $attributes = self::attributesSet($Subject);
         $offenders = [];
 
         foreach ($Expectation->values as $attribute) {
-            if (in_array(strtolower(ltrim($attribute, '\\')), $attributes, true)) {
+            if (isset($attributes[self::loweredName($attribute)])) {
                 $offenders[] = "$Subject->class has attribute $attribute";
             }
         }
@@ -246,7 +348,13 @@ final readonly class Expectations
     /** @return list<string> */
     private static function attributes(Subject $Subject): array
     {
-        return array_map(fn (string $name): string => strtolower(ltrim($name, '\\')), $Subject->attributes());
+        return self::normalized($Subject, 'attributes', fn (): array => array_map(self::loweredName(...), $Subject->attributes()));
+    }
+
+    /** @return array<string, true> */
+    private static function attributesSet(Subject $Subject): array
+    {
+        return self::normalized($Subject, 'attributesSet', fn (): array => array_fill_keys(self::attributes($Subject), true));
     }
 
     /** @return list<string> */
@@ -266,11 +374,11 @@ final readonly class Expectations
     /** @return list<string> */
     private static function beInvokable(Subject $Subject): array
     {
-        if (in_array('__invoke', array_map(strtolower(...), $Subject->methods()), true)) {
+        if (isset(self::methodsSet($Subject)['__invoke'])) {
             return [];
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).', so it is not known to be invokable'];
         }
 
@@ -280,11 +388,11 @@ final readonly class Expectations
     /** @return list<string> */
     private static function haveNoConstructor(Subject $Subject): array
     {
-        if (in_array('__construct', array_map(strtolower(...), $Subject->methods()), true)) {
+        if (isset(self::methodsSet($Subject)['__construct'])) {
             return ["$Subject->class has a constructor"];
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).', so it is not known to have no constructor'];
         }
 
@@ -294,17 +402,17 @@ final readonly class Expectations
     /** @return list<string> */
     private static function haveMethods(Expected\HaveMethods $Expectation, Subject $Subject): array
     {
-        $methods = array_map(strtolower(...), $Subject->methods());
+        $methods = self::methodsSet($Subject);
         $absent = array_values(array_filter(
             $Expectation->values,
-            fn (string $method): bool => ! in_array(strtolower($method), $methods, true),
+            fn (string $method): bool => ! isset($methods[strtolower($method)]),
         ));
 
         if ($absent === []) {
             return [];
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).', so it is not known to have '.implode(', ', $absent)];
         }
 
@@ -314,11 +422,11 @@ final readonly class Expectations
     /** @return list<string> */
     private static function haveNoPublicMethodsBesides(Expected\HaveNoPublicMethodsBesides $Expectation, Subject $Subject): array
     {
-        $allowed = array_map(strtolower(...), $Expectation->values);
+        $allowed = array_fill_keys(array_map(strtolower(...), $Expectation->values), true);
         $offenders = [];
 
-        foreach ($Subject->publicMethods() as $method) {
-            if (! in_array(strtolower($method), $allowed, true)) {
+        foreach (self::publicMethods($Subject) as $lowered => $method) {
+            if (! isset($allowed[$lowered])) {
                 $offenders[] = "$Subject->class has public method $method";
             }
         }
@@ -327,7 +435,7 @@ final readonly class Expectations
             return $offenders;
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).', so it is not known to have no other public methods'];
         }
 
@@ -337,7 +445,7 @@ final readonly class Expectations
     /** @return list<string> */
     private static function haveReturnType(Expected\HaveReturnType $Expectation, Subject $Subject): array
     {
-        $returnTypes = $Subject->returnTypes();
+        $returnTypes = self::returnTypes($Subject);
         $offenders = [];
 
         foreach ($Expectation->on as $method) {
@@ -368,11 +476,11 @@ final readonly class Expectations
     /** @return list<string> */
     private static function notExtend(Expected\NotExtend $Expectation, Subject $Subject): array
     {
-        $parents = array_map(strtolower(...), $Subject->parents());
+        $parents = self::parentsSet($Subject);
         $offenders = [];
 
         foreach ($Expectation->values as $parent) {
-            if (in_array(strtolower(ltrim($parent, '\\')), $parents, true)) {
+            if (isset($parents[self::loweredName($parent)])) {
                 $offenders[] = "$Subject->class extends $parent";
             }
         }
@@ -381,7 +489,7 @@ final readonly class Expectations
             return $offenders;
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).', so it is not known to extend none of '.implode(', ', $Expectation->values)];
         }
 
@@ -391,11 +499,11 @@ final readonly class Expectations
     /** @return list<string> */
     private static function notImplement(Expected\NotImplement $Expectation, Subject $Subject): array
     {
-        $interfaces = array_map(fn (string $name): string => strtolower(ltrim($name, '\\')), $Subject->interfaces());
+        $interfaces = self::interfacesSet($Subject);
         $offenders = [];
 
         foreach ($Expectation->values as $interface) {
-            if (in_array(strtolower(ltrim($interface, '\\')), $interfaces, true)) {
+            if (isset($interfaces[self::loweredName($interface)])) {
                 $offenders[] = "$Subject->class implements $interface";
             }
         }
@@ -404,7 +512,7 @@ final readonly class Expectations
             return $offenders;
         }
 
-        if ($Subject->unresolved() !== []) {
+        if (self::unresolvedList($Subject) !== []) {
             return [self::unresolved($Subject).', so it is not known to implement none of '.implode(', ', $Expectation->values)];
         }
 
@@ -413,7 +521,11 @@ final readonly class Expectations
 
     private static function unresolved(Subject $Subject): string
     {
-        return "$Subject->class has ancestors that were not found: ".implode(', ', $Subject->unresolved());
+        return self::normalized(
+            $Subject,
+            'unresolvedMessage',
+            fn (): string => "$Subject->class has ancestors that were not found: ".implode(', ', self::unresolvedList($Subject)),
+        );
     }
 
     /**
