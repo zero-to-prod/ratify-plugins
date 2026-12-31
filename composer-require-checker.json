@@ -61,6 +61,7 @@
     "Illuminate\\Support\\Facades\\Event",
     "Illuminate\\Support\\Facades\\File",
     "Illuminate\\Support\\Facades\\Http",
+    "Illuminate\\Support\\Facades\\Log",
     "Illuminate\\Support\\Facades\\Mail",
     "Illuminate\\Support\\Facades\\Notification",
     "Illuminate\\Support\\Facades\\Queue",
