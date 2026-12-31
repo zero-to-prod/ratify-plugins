@@ -493,6 +493,17 @@ new ForbiddenComment('/\/\*\*[\s*]*[^@\s*\/]/', instead: 'Write the description 
 
 The `declaring` argument of any of the three takes a selector, and the rule applies in a namespace that declares a class it selects.
 
+<a name="forbidden-string"></a>
+#### ForbiddenString
+
+These strings are not written as literals:
+
+```php
+new ForbiddenString(['pending_order', '/checkout'], instead: 'Use a case of SessionKey.', name: 'forbiddenString'),
+```
+
+The strings are matched exactly, as keys or values, in every string literal that PHPStan reads. A string that is only defined somewhere, such as the value of an enum case, is included unless its file or folder is left out with `except`.
+
 <a name="forbidden-type"></a>
 #### ForbiddenType
 
@@ -776,6 +787,7 @@ For convenience, the following table lists the arguments that are accepted by ea
 | `ForbiddenClass` | `classes`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
 | `ForbiddenComment` | `matching`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
 | `ForbiddenDecision` | `in`, `instead`, `name`, `except`, `mayMatchNothing`, `asking`, `branching`, `computing` |
+| `ForbiddenString` | `strings`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `identifier` |
 | `ForbiddenOperation` | `operators`, `namesMatching`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `operand` |
 | `ForbiddenSyntax` | `nodes`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
 | `ForbiddenType` | `types`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `targets`, `namesMatching` |

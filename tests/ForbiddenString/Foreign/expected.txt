@@ -1,0 +1,1 @@
+Domain/UseCases/ForbiddenStringRule.php:11 shop.forbiddenString

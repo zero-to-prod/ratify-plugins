@@ -83,6 +83,7 @@ use Zerotoprod\RatifyPlugins\ForbiddenClass\ForbiddenClass;
 use Zerotoprod\RatifyPlugins\ForbiddenComment\ForbiddenComment;
 use Zerotoprod\RatifyPlugins\ForbiddenDecision\ForbiddenDecision;
 use Zerotoprod\RatifyPlugins\ForbiddenOperation\ForbiddenOperation;
+use Zerotoprod\RatifyPlugins\ForbiddenString\ForbiddenString;
 use Zerotoprod\RatifyPlugins\ForbiddenSyntax\ForbiddenSyntax;
 use Zerotoprod\RatifyPlugins\ForbiddenType\ForbiddenType;
 use Zerotoprod\RatifyPlugins\KnownKeys\KnownKeys;
@@ -131,7 +132,7 @@ final class Recipes
         return [
             'outside', 'sensitiveData', 'rawInput', 'modelConstruction', 'pageProps', 'responses', 'routes', 'apiCall', 'database',
             'cacheAccess', 'cacheQueries', 'cacheKeys', 'sessionAccess', 'sessionQueries', 'sessionKeys', 'sessionValues',
-            'config', 'debugging', 'dataModels', 'arithmetic', 'codes', 'inlineDecision', 'types', 'columnString', 'purity', 'knownKeys',
+            'config', 'debugging', 'dataModels', 'arithmetic', 'codes', 'inlineDecision', 'types', 'columnString', 'forbiddenString', 'purity', 'knownKeys',
         ];
     }
 
@@ -457,6 +458,12 @@ final class Recipes
     {
         // The enums of Sources/Mail are found as well, and left out as they have no table.
         return [new ForbiddenColumnString(paths: ['app/Sources/*/*.php'], attribute: Table::class)];
+    }
+
+    /** @return list<Preset> */
+    public static function forbiddenString(): array
+    {
+        return [new ForbiddenString(['pending_order', '/checkout'], instead: 'Use a case of SessionKey or Web.', name: 'forbiddenString')];
     }
 
     /** @return list<Preset> */
