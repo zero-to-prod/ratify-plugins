@@ -2,9 +2,11 @@
 
 use Pest\Arch\Support\UserDefinedFunctions;
 use Tests\PestArch\PlantedProject;
+use Zerotoprod\Ratify\Checks;
 use Zerotoprod\Ratify\ClassesIn;
 use Zerotoprod\Ratify\EveryClass;
 use Zerotoprod\Ratify\Exempt;
+use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Expectations\BeFinal;
 use Zerotoprod\Ratify\Expectations\BeOfKind;
 use Zerotoprod\Ratify\Expectations\BeReadonly;
@@ -15,13 +17,16 @@ use Zerotoprod\Ratify\Expectations\OrderParametersBy;
 use Zerotoprod\Ratify\Expectations\UseOnly;
 use Zerotoprod\Ratify\Expectations\UseTraits;
 use Zerotoprod\Ratify\Kind;
+use Zerotoprod\Ratify\Requirement;
 use Zerotoprod\Ratify\Selectors\AllOf;
 use Zerotoprod\Ratify\Selectors\Implementing;
 use Zerotoprod\Ratify\Selectors\In;
 use Zerotoprod\Ratify\Selectors\Not;
 use Zerotoprod\Ratify\Selectors\OfKind;
+use Zerotoprod\Ratify\Subject;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
 use Zerotoprod\RatifyPlugins\PestArch\PestArch;
+use Zerotoprod\RatifyPlugins\PestArch\RuleTests;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
 use Zerotoprod\RatifyPlugins\Rector\Rector;
 
@@ -39,6 +44,100 @@ function countables(bool $optional = false, string $interface = 'Countable'): Ev
 {
     return new EveryClass(new Implementing($interface), must: [new BeFinal, new HaveSuffix('Thing')], because: 'So.', name: 'countables', mayMatchNothing: $optional);
 }
+
+function askedRequirement(Expectation $Expectation, string $class = 'Acme\Planted\One\Subject'): Requirement
+{
+    return new Requirement(
+        Subject: new Subject(path: 'src/'.str_replace('\\', '/', $class).'.php', class: $class),
+        Expectation: $Expectation,
+        rule: 'rule',
+        because: 'So.',
+        mayAutoFix: false,
+    );
+}
+
+it('groups separate equal expectations under one key', function () {
+    $First = new BeFinal;
+    $Second = new BeFinal;
+    $asked = RuleTests::asked(new Checks([
+        askedRequirement($First, 'Acme\Planted\One\First'),
+        askedRequirement($Second, 'Acme\Planted\One\Second'),
+    ], []));
+
+    expect(array_keys($asked['rule']))->toHaveCount(1)
+        ->and(array_keys($asked['rule'][json_encode($First, JSON_THROW_ON_ERROR)][1]))
+        ->toBe(['Acme\Planted\One\First', 'Acme\Planted\One\Second']);
+});
+
+it('keeps bound expectations with different captures apart', function () {
+    $Thing = (new HaveSuffix('<Name>'))->bind(['Name' => 'Thing']);
+    $Other = (new HaveSuffix('<Name>'))->bind(['Name' => 'Other']);
+    $asked = RuleTests::asked(new Checks([
+        askedRequirement($Thing, 'Acme\Planted\One\Thing'),
+        askedRequirement($Other, 'Acme\Planted\One\Other'),
+    ], []));
+
+    expect(array_keys($asked['rule']))->toHaveCount(2)
+        ->and($asked['rule'][json_encode($Thing, JSON_THROW_ON_ERROR)][1])->toHaveKey('Acme\Planted\One\Thing')
+        ->and($asked['rule'][json_encode($Other, JSON_THROW_ON_ERROR)][1])->toHaveKey('Acme\Planted\One\Other');
+});
+
+it('keeps encoding unusual expectation data', function () {
+    $Expectation = new HaveSuffix('Ünïcode/"Thing"');
+    $asked = RuleTests::asked(new Checks([askedRequirement($Expectation)], []));
+
+    expect(array_keys($asked['rule']))->toBe([json_encode($Expectation, JSON_THROW_ON_ERROR)]);
+});
+
+it('throws when an expectation cannot be encoded', function () {
+    $Expectation = new class implements Expectation
+    {
+        public static function name(): string
+        {
+            return 'custom';
+        }
+
+        public static function slot(): string
+        {
+            return 'custom';
+        }
+
+        public static function appliesTo(): ?array
+        {
+            return null;
+        }
+
+        public function describe(): string
+        {
+            return 'be custom';
+        }
+
+        public function contradicts(Expectation $Other): bool
+        {
+            return false;
+        }
+
+        /** @return list<string> */
+        public function mentions(): array
+        {
+            return [];
+        }
+
+        /** @param array<string, string> $captures */
+        public function bind(array $captures): static
+        {
+            return $this;
+        }
+
+        public function jsonSerialize(): string
+        {
+            return "\xB1\x31";
+        }
+    };
+
+    expect(fn () => RuleTests::asked(new Checks([askedRequirement($Expectation)], [])))
+        ->toThrow(JsonException::class);
+});
 
 it('passes and fails a rule that no shape can write', function (string $declaration, bool $isFinal) {
     expect(PlantedProject::results(countingProject($declaration), [new PestArch, countables()]))->toMatchArray([

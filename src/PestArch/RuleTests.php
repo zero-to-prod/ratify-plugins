@@ -2,6 +2,7 @@
 
 namespace Zerotoprod\RatifyPlugins\PestArch;
 
+use WeakMap;
 use Zerotoprod\Ratify\Checks;
 use Zerotoprod\Ratify\Expectation;
 use Zerotoprod\Ratify\Problem;
@@ -62,7 +63,7 @@ final readonly class RuleTests
         $tests = [];
 
         foreach ($Checks->requirements as $Bound) {
-            $expectation = json_encode($Bound->Expectation, JSON_THROW_ON_ERROR);
+            $expectation = self::key($Bound->Expectation);
             $tests[$Bound->rule][$expectation] ??= [$Bound->Expectation, [], []];
             $class = self::classOf($Bound);
 
@@ -74,6 +75,20 @@ final readonly class RuleTests
         }
 
         return $tests;
+    }
+
+    /**
+     * The JSON of an expectation, encoded once for each object. Expectation objects are immutable value objects, so what one is
+     * does not change after its first encoding. Equal value objects are still encoded to the same string and grouped together.
+     *
+     * @throws \JsonException
+     */
+    private static function key(Expectation $Expectation): string
+    {
+        /** @var WeakMap<Expectation, string> $keys */
+        static $keys = new WeakMap;
+
+        return $keys[$Expectation] ??= json_encode($Expectation, JSON_THROW_ON_ERROR);
     }
 
     private static function classOf(Requirement $Bound): ?string
