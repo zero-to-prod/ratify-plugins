@@ -435,6 +435,7 @@ The `must` argument accepts one of the following, or a list of which any one wil
 | `BeWrittenAs(nodes)`                     | An expression of this form, such as an array or a closure.                 |
 | `BeClassName(from, orMethod)`            | `Foo::class`, or `[Foo::class, 'method']`.                                 |
 | `BeOfType(types)`                        | A value of a built-in type, such as `scalar`.                              |
+| `BeStructuredArray(keys, values, nonEmpty)` | A structured array whose keys are values of `keys` enum and whose fixed string values are values of `values` enum. Nested arrays are checked; dynamic values pass; empty is refused unless `nonEmpty: false`. |
 
 </div>
 
