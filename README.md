@@ -478,6 +478,24 @@ The `must` argument accepts one of the following, or a list of which any one wil
 
 If you need something else, you may implement the `Argument` interface, or `Checked` if it names classes that have to exist. A call without the argument passes, unless you set `required` to `true`. For calls that give the argument by name, list its names in `parameters`.
 
+<a name="expectation-argument"></a>
+#### ExpectationArgument
+
+The arguments of mock expectations, as in `$logger->shouldReceive('info')->with('message', $context)`, are of a kind. It takes the same `must` arguments as [`EveryArgument`](#every-argument):
+
+```php
+new ExpectationArgument(
+    must: new BeStructuredArray([LogKey::class], [LogValue::class]),
+    instead: 'Use LogKey and LogValue cases for log context keys and fixed values in tests.',
+    name: 'logTestContexts',
+    in: ['tests'],
+    position: 'last',
+    minArguments: 2,
+),
+```
+
+`expectations` lists the expectation methods (default `shouldReceive` and `shouldHaveReceived`), `with` names the terminal method (default `with`), `position` is an index, `last`, or `null` for every argument, and `parameters` names a positional argument given by name.
+
 <a name="one-call"></a>
 #### OneCall
 
@@ -838,6 +856,7 @@ For convenience, the following table lists the arguments that are accepted by ea
 | `AllowedType` | `types`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `targets`, `lists`, `methods` |
 | `ConstKeys` | `name`, `in`, `except`, `mayMatchNothing`, `identifier` |
 | `EveryArgument` | `calls`, `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `parameters`, `required`, `identifier` |
+| `ExpectationArgument` | `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `expectations`, `with`, `position`, `minArguments`, `parameters`, `identifier` |
 | `ForbiddenCall` | `calls`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `minArguments`, `identifier` |
 | `ForbiddenClass` | `classes`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |
 | `ForbiddenComment` | `matching`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `declaring`, `identifier` |

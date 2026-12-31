@@ -1,0 +1,1 @@
+Domain/UseCases/ExpectationArgumentRule.php:21 shop.expectationCase
