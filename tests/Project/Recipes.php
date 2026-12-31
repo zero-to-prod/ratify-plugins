@@ -261,8 +261,7 @@ final class Recipes
         ];
 
         return [
-            new ClassesIn("$system\\Read", must: $shape, mayBeMissing: true),
-            new ClassesIn("$system\\Write", must: $shape, mayBeMissing: true),
+            new ClassesIn(["$system\\Read", "$system\\Write"], must: $shape, mayBeMissing: true),
             new OneCall(["$system\\<System>Client" => ['*', '!messageUrl']], instead: 'Send one request.', name: 'apiCall', in: self::calls),
             new AllowedType(['scalar', self::inputs()], instead: 'Take values and DataModels.', name: 'apiCallTakes', in: self::calls, targets: ['parameter']),
             new AllowedType(['scalar', new AnyOf(self::data(), new Named(StreamInterface::class))], instead: 'Return a DataModel.', name: 'apiCallReturns', in: self::calls, targets: ['return'], lists: true),

@@ -704,13 +704,13 @@ new OneCall(['App\Integrations\<System>\<System>Client' => ['*', '!messageUrl']]
 new AllowedType(['scalar', $values], instead: 'Take values and DataModels.', name: 'apiCallTakes', in: $calls, targets: ['parameter']),
 new AllowedType(['scalar', new AnyOf($data, new Named(StreamInterface::class))], instead: 'Return a DataModel.', name: 'apiCallReturns', in: $calls, targets: ['return'], lists: true),
 new ForbiddenCall(['App\Integrations\<System>\<System>Client' => ['__construct']], instead: 'Take the client in the constructor.', name: 'newClient', in: $calls),
-new ClassesIn('App\Integrations\<System>\Read', must: [
+new ClassesIn(['App\Integrations\<System>\Read', 'App\Integrations\<System>\Write'], must: [
     new HaveNoPublicMethodsBesides('__construct', '__invoke'),
     new UseOnly(['App\Integrations\<System>\<System>Client', 'App\Integrations\<System>\DataModels', 'App\Values', StreamInterface::class]),
 ]),
 ```
 
-Add the same `ClassesIn` for your `Write` folder. `!messageUrl` excludes a method of the client that sends nothing.
+`!messageUrl` excludes a method of the client that sends nothing.
 
 <a name="recipe-stores"></a>
 #### A Store Is Reached By A Query, And Each Makes One Call
