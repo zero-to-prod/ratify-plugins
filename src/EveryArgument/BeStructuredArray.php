@@ -3,6 +3,7 @@
 namespace Zerotoprod\RatifyPlugins\EveryArgument;
 
 use BackedEnum;
+use InvalidArgumentException;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -13,21 +14,25 @@ use Zerotoprod\RatifyPlugins\PhpStan\EnumCases;
 use Zerotoprod\RatifyPlugins\PhpStan\Places;
 
 /**
- * A structured array: its keys are the values of one enum, its fixed string values are the values of another, and its
- * other values are dynamic. A nested array is checked the same way.
+ * A structured array: its keys are the values of one enum, its fixed string values are the values of one or more enums, and
+ * its other values are dynamic. A nested array is checked the same way.
  */
 final readonly class BeStructuredArray implements Checked
 {
     /**
      * @param  class-string<BackedEnum>  $keys  the enum whose values name the keys
-     * @param  class-string<BackedEnum>  $values  the enum whose values are the fixed string values
+     * @param  class-string<BackedEnum>|list<class-string<BackedEnum>>  $values  the enum or enums whose values are the fixed string values
      * @param  bool  $nonEmpty  whether an empty array does not pass
+     *
+     * @throws InvalidArgumentException when there is no value enum
      */
     public function __construct(
         private string $keys,
-        private string $values,
+        private string|array $values,
         private bool $nonEmpty = true,
-    ) {}
+    ) {
+        $this->valueEnums() !== [] || throw new InvalidArgumentException('BeStructuredArray has no value enum, so nothing would pass.');
+    }
 
     public function check(ReflectionProvider $ReflectionProvider, Places $Places): void
     {
@@ -63,7 +68,7 @@ final readonly class BeStructuredArray implements Checked
                 return false;
             }
 
-            if ($item->key !== null && ! $this->isEnumValue($item->key, $Scope, $this->keys)) {
+            if ($item->key !== null && ! $this->isEnumValue($item->key, $Scope, [$this->keys])) {
                 return false;
             }
 
@@ -90,25 +95,31 @@ final readonly class BeStructuredArray implements Checked
         }
 
         if ($Expr instanceof Expr\PropertyFetch && $Expr->var instanceof Expr\ClassConstFetch) {
-            return $this->isEnumValue($Expr, $Scope, $this->values);
+            return $this->isEnumValue($Expr, $Scope, $this->valueEnums());
         }
 
         return true;
     }
 
-    /** @param  class-string<BackedEnum>  $Enum */
-    private function isEnumValue(Expr $Expr, Scope $Scope, string $Enum): bool
+    /** @param  list<class-string<BackedEnum>>  $enums */
+    private function isEnumValue(Expr $Expr, Scope $Scope, array $enums): bool
     {
         return $Expr instanceof Expr\PropertyFetch
             && $Expr->name instanceof Identifier
             && $Expr->name->toString() === 'value'
             && $Expr->var instanceof Expr\ClassConstFetch
             && $Expr->var->class instanceof Name
-            && $Scope->resolveName($Expr->var->class) === $Enum;
+            && in_array($Scope->resolveName($Expr->var->class), $enums, true);
+    }
+
+    /** @return list<class-string<BackedEnum>> */
+    private function valueEnums(): array
+    {
+        return is_array($this->values) ? $this->values : [$this->values];
     }
 
     private function Cases(): EnumCases
     {
-        return new EnumCases([$this->keys => null, $this->values => null]);
+        return new EnumCases(array_fill_keys([$this->keys, ...$this->valueEnums()], null));
     }
 }

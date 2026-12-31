@@ -474,7 +474,7 @@ new EveryArgument([Log::class => ['channel' => 0]], must: new BeCaseOf([LogChann
 
 The `must` argument accepts one of the following, or a list of which any one will do:
 
-`BeValueOf` is the strict value-only counterpart to `BeCaseOf`: `BeCaseOf` also accepts `Enum::case` and text beginning with a case value, while `BeValueOf` accepts only the value.
+`BeValueOf` is the strict value-only counterpart to `BeCaseOf`: `BeCaseOf` also accepts `Enum::case` and text beginning with a case value, while `BeValueOf` accepts only the value. Both string and integer backed enums are accepted.
 
 <div class="overflow-auto">
 
@@ -482,13 +482,13 @@ The `must` argument accepts one of the following, or a list of which any one wil
 | ---------------------------------------- | -------------------------------------------------------------------------- |
 | `NotBeText(enums, matching)`             | Anything but a written text. A variable passes. A text of a case is rewritten. |
 | `BeCaseOf(enums, whole)`                 | A case of an enum. A variable does not pass.                               |
-| `BeValueOf(enums)` | `Enum::case->value`, or `->value` of a variable of one of the enums. A string literal or another enum's value does not pass; a unique matching string is rewritten. |
+| `BeValueOf(enums)` | `Enum::case->value`, or `->value` of a variable of one of the enums. A literal or another enum's value does not pass; a unique matching literal is rewritten. |
 | `BeFrom(places, attribute, through)`     | An object of a class from a place, or what is read from one.               |
 | `BeResultOf(calls)`                      | What one of these calls returns.                                           |
 | `BeWrittenAs(nodes)`                     | An expression of this form, such as an array or a closure.                 |
 | `BeClassName(from, orMethod)`            | `Foo::class`, or `[Foo::class, 'method']`.                                 |
 | `BeOfType(types)`                        | A value of a built-in type, such as `scalar`.                              |
-| `BeStructuredArray(keys, values, nonEmpty)` | A structured array whose keys are values of `keys` enum and whose fixed string values are values of `values` enum. Nested arrays are checked; dynamic values pass; empty is refused unless `nonEmpty: false`. |
+| `BeStructuredArray(keys, values, nonEmpty)` | A structured array whose keys are values of `keys` enum and whose fixed string values are values of the `values` enum or enums. Nested arrays are checked; dynamic values pass; empty is refused unless `nonEmpty: false`. |
 
 </div>
 
@@ -501,7 +501,7 @@ The arguments of mock expectations, as in `$logger->shouldReceive('info')->with(
 
 ```php
 new ExpectationArgument(
-    must: new BeStructuredArray([LogKey::class], [LogValue::class]),
+    must: new BeStructuredArray(LogKey::class, [LogValue::class]),
     instead: 'Use LogKey and LogValue cases for log context keys and fixed values in tests.',
     name: 'logTestContexts',
     in: ['tests'],

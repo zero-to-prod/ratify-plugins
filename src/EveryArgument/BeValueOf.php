@@ -7,16 +7,17 @@ use InvalidArgumentException;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\TypeCombinator;
-use Zerotoprod\RatifyPlugins\PhpStan\EnumCases;
 use Zerotoprod\RatifyPlugins\PhpStan\Places;
+use Zerotoprod\RatifyPlugins\PhpStan\Syntax;
 
 /**
  * A value of one of these enums, and nothing else: `Enum::case->value`, or `->value` of a variable whose type is the enum.
- * A string literal, a case without its value, or a value of another enum is refused, so one enum names every value.
+ * A literal, a case without its value, or a value of another enum is refused, so one enum names every value.
  */
 final readonly class BeValueOf implements Checked
 {
@@ -32,7 +33,10 @@ final readonly class BeValueOf implements Checked
 
     public function check(ReflectionProvider $ReflectionProvider, Places $Places): void
     {
-        $this->Cases();
+        foreach ($this->enums as $enum) {
+            enum_exists($enum) && is_subclass_of($enum, BackedEnum::class)
+                || throw new InvalidArgumentException("$enum is not a backed enum.");
+        }
     }
 
     public function accepts(Expr $Expr, Scope $Scope, Places $Places): bool
@@ -57,19 +61,28 @@ final readonly class BeValueOf implements Checked
 
     public function replacements(Expr $Expr): array
     {
-        $Case = $Expr instanceof String_ ? $this->Cases()->expressionOf($Expr->value) : null;
+        $literal = $Expr instanceof String_ || $Expr instanceof Int_ ? $Expr->value : null;
 
-        return $Case === null ? [] : [[$Expr, $Case]];
+        if ($literal === null) {
+            return [];
+        }
+
+        $matches = [];
+
+        foreach ($this->enums as $enum) {
+            foreach ($enum::cases() as $Case) {
+                if ($Case->value === $literal) {
+                    $matches[] = $Case;
+                }
+            }
+        }
+
+        return count($matches) === 1 ? [[$Expr, Syntax::caseValue($matches[0])]] : [];
     }
 
     /** @return array<string, mixed> */
     public function jsonSerialize(): array
     {
         return ['beValueOf' => $this->enums];
-    }
-
-    private function Cases(): EnumCases
-    {
-        return new EnumCases(array_fill_keys($this->enums, null));
     }
 }

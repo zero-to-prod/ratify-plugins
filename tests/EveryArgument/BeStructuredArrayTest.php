@@ -1,6 +1,7 @@
 <?php
 
 use Acme\Fixture\Enums\CacheKey;
+use Acme\Fixture\Enums\LogValue;
 use Acme\Fixture\Enums\SessionKey;
 use PhpParser\Node\Scalar\String_;
 use Tests\PhpStan\FixtureRuleTestCase;
@@ -44,10 +45,30 @@ it('allows an empty array when nonEmpty is false', function () {
     $this->assertReportsMarkedLines($this->useDefined(), __DIR__.'/Fixtures/BeStructuredArrayOptional.php');
 });
 
-it('serializes and validates its enums', function () {
+it('accepts values from several enums', function () {
+    require_once __DIR__.'/Fixtures/BeStructuredArrayValues.php';
+
+    FixtureRuleTestCase::define([
+        new EveryArgument(
+            calls: ['Acme\Fixture\Fixtures\BeStructuredArrayValues\Recorder' => ['take' => 0]],
+            must: new BeStructuredArray(CacheKey::class, [SessionKey::class, LogValue::class]),
+            instead: 'Name keys with CacheKey and fixed values with SessionKey or LogValue.',
+            name: 'context',
+        ),
+    ]);
+
+    $this->assertReportsMarkedLines($this->useDefined(), __DIR__.'/Fixtures/BeStructuredArrayValues.php');
+});
+
+it('serializes and validates one or more value enums', function () {
     $Argument = new BeStructuredArray(
         CacheKey::class,
         SessionKey::class,
+        nonEmpty: false,
+    );
+    $Many = new BeStructuredArray(
+        CacheKey::class,
+        [SessionKey::class, LogValue::class],
         nonEmpty: false,
     );
 
@@ -56,10 +77,20 @@ it('serializes and validates its enums', function () {
         'values' => SessionKey::class,
         'nonEmpty' => false,
     ]])
+        ->and($Many->jsonSerialize())->toBe(['beStructuredArray' => [
+            'keys' => CacheKey::class,
+            'values' => [SessionKey::class, LogValue::class],
+            'nonEmpty' => false,
+        ]])
         ->and($Argument->replacements(new String_('x')))->toBeEmpty();
 
     $Bad = new BeStructuredArray(stdClass::class, SessionKey::class); // @phpstan-ignore argument.type
+    $BadValue = new BeStructuredArray(CacheKey::class, [LogValue::class, stdClass::class]); // @phpstan-ignore argument.type
 
     expect(fn () => $Bad->check(FixtureRuleTestCase::createReflectionProvider(), new Places))
         ->toThrow(InvalidArgumentException::class, 'stdClass is not an enum of strings.');
+
+    expect(fn () => $BadValue->check(FixtureRuleTestCase::createReflectionProvider(), new Places))
+        ->toThrow(InvalidArgumentException::class, 'stdClass is not an enum of strings.')
+        ->and(fn () => new BeStructuredArray(CacheKey::class, []))->toThrow(InvalidArgumentException::class, 'BeStructuredArray has no value enum, so nothing would pass.');
 });
