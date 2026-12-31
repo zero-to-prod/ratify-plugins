@@ -3,6 +3,7 @@
     "exclude": [
         "tests/BranchLog/Fixtures",
         "tests/CaseAttributes/Fixtures",
+        "tests/ClassNameString/Fixtures",
         "tests/EveryArgument/Fixtures",
         "tests/ForbiddenCall/Fixtures",
         "tests/ForbiddenClass/Fixtures",
@@ -33,6 +34,7 @@
         "tests/AllowedType/Foreign",
         "tests/BranchLog/Foreign",
         "tests/CaseAttributes/Foreign",
+        "tests/ClassNameString/Foreign",
         "tests/EveryArgument/Foreign",
         "tests/ForbiddenCall/Foreign",
         "tests/ForbiddenClass/Foreign",

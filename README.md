@@ -402,6 +402,17 @@ The following plugins name no framework. Those that take a name may be registere
 > [!NOTE]
 > The docblock of each plugin's constructor describes all of its arguments. If an argument would silently cause a rule to report less, such as a misspelled option, the argument will be refused.
 
+<a name="class-name-string"></a>
+#### ClassNameString
+
+A string literal that names an existing class, interface, trait or enum is written as `Foo::class` instead, so that a rename reaches it and a misspelling is a missing class:
+
+```php
+new ClassNameString(name: 'classNameStrings', in: [Layer::app, 'tests']),
+```
+
+The name must be qualified, with at least one `\`. A single word and a namespace alone are not reported.
+
 <a name="case-attributes"></a>
 #### CaseAttributes
 
