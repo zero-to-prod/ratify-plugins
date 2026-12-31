@@ -24,8 +24,13 @@ use Zerotoprod\Ratify\Subject;
  */
 final readonly class Rector implements Checker, Fixer, OwnsRules
 {
+    private Paths $Paths;
+
     /** @param  list<string>  $paths  from the root */
-    public function __construct(private array $paths) {}
+    public function __construct(private array $paths)
+    {
+        $this->Paths = new Paths($this->paths);
+    }
 
     public function key(): string
     {
@@ -60,7 +65,7 @@ final readonly class Rector implements Checker, Fixer, OwnsRules
 
     public function looksAt(string $path): bool
     {
-        return new Paths($this->paths)->contains($path);
+        return $this->Paths->contains($path);
     }
 
     public function owns(string $rule, Ratify $Ratify): bool

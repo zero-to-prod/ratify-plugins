@@ -24,6 +24,8 @@ use Zerotoprod\Ratify\Subject;
  */
 final readonly class PhpStan implements LooksAt, OwnsRules
 {
+    private Paths $Paths;
+
     /**
      * @param  list<string>  $paths  from the root
      * @param  int  $level  the level of PHPStan
@@ -35,7 +37,9 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         private int $level,
         private array $skipping = [],
         private string $identifierPrefix = 'app',
-    ) {}
+    ) {
+        $this->Paths = new Paths($this->paths, $this->skipping);
+    }
 
     public function key(): string
     {
@@ -44,7 +48,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
 
     public function looksAt(string $path): bool
     {
-        return new Paths($this->paths, $this->skipping)->contains($path);
+        return $this->Paths->contains($path);
     }
 
     public function settings(Ratify $Ratify): array
