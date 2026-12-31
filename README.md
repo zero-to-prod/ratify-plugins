@@ -424,12 +424,15 @@ new EveryArgument([Log::class => ['channel' => 0]], must: new BeCaseOf([LogChann
 
 The `must` argument accepts one of the following, or a list of which any one will do:
 
+`BeValueOf` is the strict value-only counterpart to `BeCaseOf`: `BeCaseOf` also accepts `Enum::case` and text beginning with a case value, while `BeValueOf` accepts only the value.
+
 <div class="overflow-auto">
 
 | Argument                                 | Accepts                                                                    |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
 | `NotBeText(enums, matching)`             | Anything but a written text. A variable passes. A text of a case is rewritten. |
 | `BeCaseOf(enums, whole)`                 | A case of an enum. A variable does not pass.                               |
+| `BeValueOf(enums)` | `Enum::case->value`, or `->value` of a variable of one of the enums. A string literal or another enum's value does not pass; a unique matching string is rewritten. |
 | `BeFrom(places, attribute, through)`     | An object of a class from a place, or what is read from one.               |
 | `BeResultOf(calls)`                      | What one of these calls returns.                                           |
 | `BeWrittenAs(nodes)`                     | An expression of this form, such as an array or a closure.                 |
