@@ -98,11 +98,11 @@ function plantedShapeProject(bool $isBroken): array
     }
 
     $plant('Other', $class('final class Elsewhere {}'));
+    $plant('Users', $class('final class Allowed {}'));
     $plant('Excepted', $class('class Open {}'));
     $plant('Excepted', $class(($isBroken ? '' : 'final ').'class Closed {}'));
 
     if ($isBroken) {
-        $plant('Users', $class('final class Allowed {}'));
         // What uses those that only some, or none, may use.
         $plant('Strays', $class('final class UsesThem { public ?\Acme\Planted\UsedByUsers\Subject $one; public ?\Acme\Planted\UsedByNone\Subject $two; }'));
     }
