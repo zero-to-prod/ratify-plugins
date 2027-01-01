@@ -620,6 +620,17 @@ new ForbiddenDecision(in: [Layer::actions, Layer::controllers], branching: Larav
 
 The `asking` argument lists functions that only ask, such as `is_null`. The rule may be named, so a definition may hold several.
 
+<a name="enum-branch"></a>
+#### EnumBranch
+
+A method does not choose by the cases of an enum. By default, two or more cases of one enum compared in a method are a lookup, and so is one case in a method of the enum itself. Each case carries its answer, as an attribute, and the method reads it from there:
+
+```php
+new EnumBranch(name: 'enumBranch', in: [Layer::app]),
+```
+
+A value read from a case, such as `Status::open->value`, is that case. Only `===` and `!==` are read, so `==`, `match` and `in_array()` are not seen. The `maxCases` argument allows a method to compare that many cases of one enum, and `instead` replaces the advice that ends each message.
+
 <a name="known-keys"></a>
 #### KnownKeys
 
@@ -871,6 +882,7 @@ For convenience, the following table lists the arguments that are accepted by ea
 | --- | --- |
 | `AllowedType` | `types`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `targets`, `lists`, `methods` |
 | `ConstKeys` | `name`, `in`, `except`, `mayMatchNothing`, `identifier` |
+| `EnumBranch` | `in`, `instead`, `name`, `except`, `mayMatchNothing`, `maxCases` |
 | `EveryArgument` | `calls`, `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `parameters`, `required`, `identifier` |
 | `ExpectationArgument` | `must`, `instead`, `name`, `in`, `except`, `mayMatchNothing`, `expectations`, `with`, `position`, `minArguments`, `parameters`, `identifier` |
 | `ForbiddenArrayKey` | `in`, `instead`, `name`, `except`, `mayMatchNothing`, `builders`, `returns`, `access`, `identifier` |
