@@ -7,7 +7,7 @@ use Zerotoprod\Ratify\Ratify;
 
 /**
  * A test that PestArch::register() registers. Its key is what an exemption calls it, and its description begins with it. Its other
- * properties are public, as they are printed to show what a change does.
+ * properties are public, as they are printed to show what a change does, unless it has a `jsonSerialize()`, which is printed instead.
  */
 interface ArchTest extends Contribution
 {

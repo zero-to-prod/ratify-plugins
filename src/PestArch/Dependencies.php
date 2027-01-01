@@ -165,7 +165,7 @@ final class Dependencies
     }
 
     /**
-     * The uses of some functions and language constructs, wherever Pest looks for those of the project.
+     * The uses of some functions and language constructs, wherever Pest looks for those of the project, that are not in an ignored path.
      *
      * @param  list<string>  $functions
      * @param  list<string>  $ignored  files and folders, as whole paths
@@ -173,22 +173,40 @@ final class Dependencies
      */
     public function functions(array $functions, array $ignored): array
     {
-        $names = array_flip($functions);
         $offenders = [];
 
-        foreach ($this->scanned()->uses() as $site) {
-            if (! isset($names[$site->name])) {
-                continue;
-            }
-
-            $path = str_starts_with($site->path, '/') ? $site->path : "{$this->Ratify->root}/$site->path";
-
-            if (! array_any($ignored, fn (string $off): bool => str_starts_with("$path/", "$off/"))) {
-                $offenders[] = "$site->name is used at $site->path:$site->line";
+        foreach ($this->sitesOf($functions) as $site) {
+            if (! array_any($ignored, fn (string $off): bool => str_starts_with("{$site['path']}/", "$off/"))) {
+                $offenders[] = "{$site['name']} is used at {$site['written']}:{$site['line']}";
             }
         }
 
         return $offenders;
+    }
+
+    /**
+     * The uses of some functions and language constructs, wherever Pest looks for those of the project.
+     *
+     * @param  list<string>  $functions
+     * @return list<array{name: string, written: string, path: string, line: int}> where `path` is the whole path of the file, and `written` is the path as the project has it
+     */
+    public function sitesOf(array $functions): array
+    {
+        $names = array_flip($functions);
+        $sites = [];
+
+        foreach ($this->scanned()->uses() as $site) {
+            if (isset($names[$site->name])) {
+                $sites[] = [
+                    'name' => $site->name,
+                    'written' => $site->path,
+                    'path' => str_starts_with($site->path, '/') ? $site->path : "{$this->Ratify->root}/$site->path",
+                    'line' => $site->line,
+                ];
+            }
+        }
+
+        return $sites;
     }
 
     /** @return list<UseSite> */

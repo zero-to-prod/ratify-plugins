@@ -104,13 +104,16 @@ final readonly class PestArch implements Checker, OwnsRules
         return $disabled[$Ratify] = $Ratify->disabledRulesFor($this);
     }
 
+    /** @return list<DisabledRule> where an arch test is off, as each exemption of it */
+    public function offRules(Ratify $Ratify, string $rule): array
+    {
+        return array_values(array_filter($this->disabledRules($Ratify), fn (DisabledRule $Off): bool => $Off->rule === $rule));
+    }
+
     /** @return list<string> where an arch test is off, as whole paths */
     public function offPaths(Ratify $Ratify, string $rule): array
     {
-        return array_values(array_map(
-            fn (DisabledRule $Off): string => "$Ratify->root/$Off->path",
-            array_filter($this->disabledRules($Ratify), fn (DisabledRule $Off): bool => $Off->rule === $rule),
-        ));
+        return array_map(fn (DisabledRule $Off): string => "$Ratify->root/$Off->path", $this->offRules($Ratify, $rule));
     }
 
     /**

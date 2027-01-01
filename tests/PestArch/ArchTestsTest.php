@@ -1,11 +1,14 @@
 <?php
 
 use Pest\ArchPresets\Security;
+use Symfony\Component\Process\Process;
 use Tests\PestArch\OtherArchTest;
 use Tests\PestArch\PlantedProject;
 use Tests\Project;
+use Zerotoprod\Ratify\Difference;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\InvalidDefinition;
+use Zerotoprod\Ratify\Problem;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenFunctions;
 use Zerotoprod\RatifyPlugins\PestArch\ForbiddenText;
@@ -54,6 +57,29 @@ it('gives each its exemption', function () {
     expect(archResults($results))->toHaveCount(2)->each->toBeTrue();
 });
 
+/** @return array<string, string> a view that has the text, beside one that has not */
+function projectWithText(): array
+{
+    return ['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/broken.blade.php' => '{{ planted() }}', 'views/clean.blade.php' => '{{ clean }}'];
+}
+
+/** @return array<string, string> as projectWithText() is, but with no view that has the text */
+function projectWithoutText(): array
+{
+    return ['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/clean.blade.php' => '{{ clean }}'];
+}
+
+it('checks each except and each exemption of a text rule, and accepts one with a match under it', function (array $files, bool $passes, ForbiddenText|Exempt ...$define) {
+    expect(archResults(PlantedProject::results($files, [new PestArch, ...array_values($define)])))->toBe(['text' => $passes]);
+})->with([
+    'an except of the file that has the text' => [projectWithText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], except: ['views/broken.blade.php'])],
+    'an except of a file with no text' => [projectWithoutText(), false, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], except: ['views/clean.blade.php'])],
+    'an except of a path that is not there' => [projectWithoutText(), false, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], except: ['views/gone.blade.php'])],
+    'a strict exemption of a file with no text' => [projectWithoutText(), false, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views']), new Exempt('views/clean.blade.php', from: 'text', because: 'A file.')],
+    'an exemption of a file with no text, that may change nothing' => [projectWithoutText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views']), new Exempt('views/clean.blade.php', from: 'text', because: 'A file.', mayChangeNothing: true)],
+    'an exemption of the file that has the text' => [projectWithText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views']), new Exempt('views/broken.blade.php', from: 'text', because: 'A file.')],
+]);
+
 it('fails when there is no file to look for the text in', function () {
     $results = PlantedProject::results(['src/One.php' => '<?php namespace Acme\Planted; class One {}', 'views/one.txt' => ''], [new PestArch, new ForbiddenText('/one/', 'Do not.', 'text', ['views'])]);
 
@@ -75,6 +101,55 @@ it('refuses to be about no folder', function () {
 
 it('refuses a pattern that is not one', function () {
     expect(fn () => new ForbiddenText('/(/', 'Do not.', 'text', ['views']))->toThrow(InvalidArgumentException::class, 'text has /(/ as its matching, which is not a regular expression.');
+});
+
+it('reports an except path and an in folder that are not there, as ratify does', function () {
+    $root = sys_get_temp_dir().'/places-'.bin2hex(random_bytes(6));
+    mkdir("$root/src", recursive: true);
+    mkdir("$root/views", recursive: true);
+    file_put_contents("$root/src/One.php", '<?php namespace Acme\Planted; class One {}');
+    file_put_contents("$root/views/a.blade.php", '{{ a }}');
+    $problems = fn (ForbiddenText $ForbiddenText): array => array_map(
+        fn (Problem $Problem): string => "{$Problem->kind->value}: $Problem->message",
+        new Ratify($root, [new PestArch, $ForbiddenText], ['Acme\Planted' => 'src'])->problems(),
+    );
+
+    try {
+        expect($problems(new ForbiddenText('/a/', 'Do not.', 'text', ['views'], except: ['views/gone.blade.php'])))
+            ->toBe(['missingFolder: There is no views/gone.blade.php, which text is about.'])
+            ->and($problems(new ForbiddenText('/a/', 'Do not.', 'text', ['gone'])))
+            ->toBe(['missingFolder: There is no gone, which text is about. It is in none of `namespaces`. Write its path, such as `tests/Unit`.']);
+    } finally {
+        new Process(['rm', '-rf', $root])->run();
+    }
+});
+
+/** @return array<string, mixed> a definition as the ledger prints it */
+function printedDefinition(Ratify $Ratify): array
+{
+    /** @var array<string, mixed> */
+    return json_decode((string) json_encode($Ratify, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+}
+
+/** @return array<string, mixed> the text rule as the ledger prints it, which is the value of its contribution */
+function printedRule(ForbiddenText $ForbiddenText): array
+{
+    /** @var array{contributions: array<string, array<string, array<string, array{value: array<string, mixed>}>>>} $printed */
+    $printed = printedDefinition(new Ratify(Project::root().'/tests/Project', [new PestArch, $ForbiddenText], ['Acme\Fixture' => 'app']));
+
+    return $printed['contributions'][ForbiddenText::class][$ForbiddenText->key()]['value'];
+}
+
+it('prints a text rule as it did, until it has an except', function () {
+    expect(printedRule(new ForbiddenText('/x/', 'Do not.', 'text', ['views'])))->toBe(['matching' => '/x/', 'instead' => 'Do not.', 'name' => 'text', 'in' => ['views'], 'files' => '*.php'])
+        ->and(printedRule(new ForbiddenText('/x/', 'Do not.', 'text', ['views'], except: ['views/a.blade.php'])))->toBe(['matching' => '/x/', 'instead' => 'Do not.', 'name' => 'text', 'in' => ['views'], 'files' => '*.php', 'except' => ['exclusion' => ['views/a.blade.php']]]);
+});
+
+it('reports no change in the ledger for a text rule that is not changed, and shows an except that is added', function () {
+    $definition = fn (string ...$except): array => printedDefinition(new Ratify(Project::root().'/tests/Project', [new PestArch, new ForbiddenText('/one/', 'Do not.', 'text', ['resources/views'], except: array_values($except))], ['Acme\Fixture' => 'app']));
+
+    expect(new Difference($definition(), $definition())->changes)->toBeEmpty()
+        ->and(new Difference($definition(), $definition('resources/views/a.blade.php'))->changes)->not->toBeEmpty();
 });
 
 /** @param  list<Exempt>  $exemptions */
@@ -168,6 +243,17 @@ it('fails for a function that the project uses, and takes its exemption', functi
 
     expect(archResults(PlantedProject::results($files, $define)))->toEqual(['called' => false, 'construct' => false, 'method' => true])
         ->and(archResults(PlantedProject::results($files, [...$define, ...$exempt])))->toHaveCount(3)->each->toBeTrue();
+});
+
+it('fails for an exemption that the project uses no function in, and takes one that may change nothing', function () {
+    $files = [
+        'src/Calls.php' => '<?php namespace Acme\Planted; class Calls { public function sound(): string { return soundex("a"); } }',
+        'src/Quiet.php' => '<?php namespace Acme\Planted; class Quiet { public function quiet(): int { return 1; } }',
+    ];
+    $define = [new PestArch, new ForbiddenFunctions(['soundex'], 'Do not.', 'called'), new Exempt('Acme\Planted\Calls', from: 'called', because: 'A file.')];
+
+    expect(archResults(PlantedProject::results($files, [...$define, new Exempt('Acme\Planted\Quiet', from: 'called', because: 'A file.')])))->toBe(['called' => false])
+        ->and(archResults(PlantedProject::results($files, [...$define, new Exempt('Acme\Planted\Quiet', from: 'called', because: 'A file.', mayChangeNothing: true)])))->toBe(['called' => true]);
 });
 
 it('has the functions of the preset that it takes the place of', function () {

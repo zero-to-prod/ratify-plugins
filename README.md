@@ -297,6 +297,14 @@ new ForbiddenText('/<script>/', 'Move the script to a file.', 'noInlineScripts',
 
 If several `ForbiddenText` rules search the same folder, its files are listed and read once.
 
+The `except` argument names the files and folders, from the root, that the rule is not about:
+
+```php
+new ForbiddenText('/<script>/', 'Move the script to a file.', 'noInlineScripts', ['resources/views'], except: ['resources/views/legacy']),
+```
+
+Each `except` path, and each exemption of the rule, must have a file with the text under it. Otherwise it changes nothing, and the test fails. An exemption may be marked `mayChangeNothing: true` to allow this, but an `except` path may not, so remove it when nothing under it has the text. `ratify --test` also reports an `except` path, or an `in` folder, that is not there.
+
 <a name="forbidding-functions"></a>
 #### Forbidding Functions
 
@@ -928,6 +936,8 @@ The expectations of a `ClassesIn` are exempted using the name of the expectation
 
 > [!NOTE]
 > PHPStan will report an exempted identifier that does not have any errors to ignore. If this is expected, you may set the exemption's `mayChangeNothing` argument to `true`.
+
+The same applies to Pest. An exemption of `ForbiddenText` changes nothing when no file under it has the text, and an exemption of `ForbiddenFunctions` when the project uses none of its functions there. Such an exemption fails its test, unless it is marked `mayChangeNothing: true`. An `except` path of `ForbiddenText` has the same check, and cannot be marked.
 
 <a name="writing-rules"></a>
 ## Writing Rules
