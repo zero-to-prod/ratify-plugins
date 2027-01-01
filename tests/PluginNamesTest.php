@@ -94,12 +94,11 @@ it('exempts one of two rules that take a name, or both by the class alone', func
         ...twoOfEach(),
         new Exempt('app/Helpers/Money.php', from: ForbiddenDecisionRule::class, because: 'A test.'),
     ]);
-    $path = Project::root().'/tests/Project/app/Helpers/Money.php';
-
-    expect(placedBy($one)['decisionActions']['except'])->toBe([$path])
-        ->and(placedBy($one)['decisionControllers']['except'])->toBe([])
-        ->and(placedBy($both)['decisionActions']['except'])->toBe([$path])
-        ->and(placedBy($both)['decisionControllers']['except'])->toBe([$path]);
+    expect(placedBy($one)['decisionActions']['except'])->toBe([])
+        ->and(placedBy($one)['decisionActions']['accounted'])->toBe([['app/Helpers/Money.php', 'exempt.decisionActions.app.Helpers.Money.php']])
+        ->and(placedBy($one)['decisionControllers']['accounted'])->toBe([])
+        ->and(placedBy($both)['decisionActions']['accounted'])->toBe([['app/Helpers/Money.php', 'exempt.decisionActions.app.Helpers.Money.php']])
+        ->and(placedBy($both)['decisionControllers']['accounted'])->toBe([['app/Helpers/Money.php', 'exempt.decisionControllers.app.Helpers.Money.php']]);
 });
 
 it('takes the identifier from the class when a rule has no name', function () {

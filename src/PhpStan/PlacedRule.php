@@ -24,6 +24,9 @@ final class PlacedRule implements Rule
     /** @var array<string, bool> whether it applies, by the names of the place, as the patterns are asked for every node */
     private array $applies = [];
 
+    /** @var array<string, string|null> the tag of the place that a finding is in, by the names of that place */
+    private array $tags = [];
+
     /**
      * @param  FileCheck|NodeCheck<covariant Node>  $Check
      * @param  list<string>|null  $in  the only places it is about, as Places takes them. Everywhere without it
@@ -31,8 +34,10 @@ final class PlacedRule implements Rule
      * @param  string  $identifier  that of a finding without one
      * @param  string  $prefix  what each identifier begins with
      * @param  string|null  $tip  a line of advice under each message
+     * @param  list<array{string, string}>  $accounted  each place that findings in it are accounted for, as the place and the tag of its exemption, the most specific first
      *
-     * @throws InvalidArgumentException when a path does not exist
+     * @throws InvalidArgumentException when a path of `in` does not exist. An `except` whose path is not there is reported by PHPStan,
+     *                                  as an ignore that matches nothing.
      */
     public function __construct(
         private readonly Places $Places,
@@ -42,8 +47,10 @@ final class PlacedRule implements Rule
         private readonly string $identifier = 'rule',
         private readonly string $prefix = 'app',
         private readonly ?string $tip = null,
+        private readonly array $accounted = [],
     ) {
-        $Places->assertExist([...$in ?? [], ...$except]);
+        // Only `in` is refused when its path is not there. An `except` that names one is reported by PHPStan, not refused.
+        $Places->assertExist($in ?? []);
     }
 
     public function getNodeType(): string
@@ -73,19 +80,58 @@ final class PlacedRule implements Rule
             /** @var NodeCheck<Node> $Check which PHPStan gives the nodes it asks for alone */
             $Check = $this->Check;
 
-            return $isUnnamed || ! $this->applies(Place::of($Scope)) ? [] : $Check->findings($Node, $Scope);
+            $names = Place::of($Scope);
+
+            return $isUnnamed || ! $this->applies($names) ? [] : $this->tagged($Check->findings($Node, $Scope), $names);
         }
 
         /** @var FileNode $Node */
         $findings = [];
 
         foreach (self::namespaces($Node) as [$namespace, $nodes]) {
-            if ($this->applies(Place::among($nodes, $namespace, $Scope->getFile()))) {
-                array_push($findings, ...$this->Check->findings($nodes, $namespace, $Scope));
+            $names = Place::among($nodes, $namespace, $Scope->getFile());
+
+            if ($this->applies($names)) {
+                array_push($findings, ...$this->tagged($this->Check->findings($nodes, $namespace, $Scope), $names));
             }
         }
 
         return $findings;
+    }
+
+    /**
+     * A finding in a place that is accounted for is the exemption's, and not the rule's: it gets the tag of that place, and no fix,
+     * so that `phpstan analyse --fix` cannot change a file that is exempt.
+     *
+     * @param  array<Finding>  $findings
+     * @param  list<string>  $names
+     * @return array<Finding>
+     */
+    private function tagged(array $findings, array $names): array
+    {
+        $tag = $this->tagOf($names);
+
+        return $tag === null ? $findings : array_map(fn (Finding $Finding): Finding => new Finding($Finding->line, $Finding->message, $tag), $findings);
+    }
+
+    /** @param  list<string>  $names */
+    private function tagOf(array $names): ?string
+    {
+        $key = implode('|', $names);
+
+        // A null is a result too, so the cache is read with array_key_exists, not with ??=.
+        if (! array_key_exists($key, $this->tags)) {
+            $this->tags[$key] = null;
+
+            foreach ($this->accounted as [$place, $tag]) {
+                if ($this->Places->isIn($names, $place)) {
+                    $this->tags[$key] = $tag;
+                    break;
+                }
+            }
+        }
+
+        return $this->tags[$key];
     }
 
     /** @param  list<string>  $names */

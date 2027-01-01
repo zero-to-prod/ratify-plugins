@@ -87,7 +87,8 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         $json = json_encode($this->config($Ratify, $exemptions), JSON_THROW_ON_ERROR);
         $file = sys_get_temp_dir().'/ratify-'.substr(hash('sha256', $json), 0, 16).'.neon';
 
-        if (! is_file($file)) {
+        // Written again when the file is not what its name says: PHPStan's --fix rewrites the file that holds an entry it cannot match.
+        if (! is_file($file) || file_get_contents($file) !== $json) {
             // Renamed into place, as another process may be reading it.
             $new = "$file.".bin2hex(random_bytes(4));
             file_put_contents($new, $json) !== false && rename($new, $file) || throw new RuntimeException("$file cannot be written.");
@@ -102,6 +103,10 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         $absolute = fn (string $path): string => "$Ratify->root/$path";
         // A folder has what is in it left out, and a file is itself.
         $planted = array_map(fn (string $path): string => str_ends_with($path, '.php') ? $path : "$path/*", $Ratify->skippedPaths());
+        // Each exemption is read once. The services and the ignores both take what it accounts for, which is nothing without the exemptions.
+        $offs = $exemptions ? $Ratify->disabledRulesFor($this) : [];
+        $accountedOf = $exemptions ? self::accountedOf($Ratify, $offs) : [];
+        self::assertTags($Ratify, $accountedOf);
 
         /** @var array<string, mixed> */
         return self::escaped([
@@ -109,21 +114,19 @@ final readonly class PhpStan implements LooksAt, OwnsRules
                 'level' => $this->level,
                 'paths' => array_map($absolute, $this->paths),
                 'excludePaths' => array_map($absolute, [...$planted, ...$this->skipping]),
-                'ignoreErrors' => $exemptions ? $this->ignoreErrors($Ratify) : [],
+                'ignoreErrors' => $this->ignoreErrors($Ratify, $offs, $accountedOf),
             ],
-            'services' => [...$this->shared($Ratify), ...$this->rules($Ratify, $exemptions)],
+            'services' => [...$this->shared($Ratify), ...$this->rules($Ratify, $exemptions, $accountedOf)],
         ]);
     }
 
-    /** @return array<array-key, array<string, mixed>> the service of each check, of the rule that places it, and of the objects that its options hold */
-    private function rules(Ratify $Ratify, bool $exemptions): array
+    /**
+     * @param  array<int, list<array{place: string, tag: string, mayChangeNothing: bool}>>  $accountedOf  what each rule accounts for, by its index
+     * @return array<array-key, array<string, mixed>> the service of each check, of the rule that places it, and of the objects that its options hold
+     */
+    private function rules(Ratify $Ratify, bool $exemptions, array $accountedOf): array
     {
-        $exempt = [];
         $services = [];
-
-        foreach ($exemptions ? $Ratify->disabledRulesFor($this) : [] as $Off) {
-            $exempt[$Off->rule][] = "$Ratify->root/$Off->path";
-        }
 
         self::assertNames($Ratify);
 
@@ -133,10 +136,12 @@ final readonly class PhpStan implements LooksAt, OwnsRules
             $services["check$index"] = ['class' => $PhpStanRule->class, 'arguments' => $options];
             $placed = self::service(PlacedRule::class, [
                 'in' => $PhpStanRule->in,
-                'except' => [...$PhpStanRule->except, ...$exempt[$PhpStanRule->class] ?? [], ...$PhpStanRule->name === null ? [] : $exempt[$PhpStanRule->key()] ?? []],
-                'identifier' => $PhpStanRule->identifier ?? $PhpStanRule->name ?? lcfirst((string) preg_replace('/Rule$/', '', self::basename($PhpStanRule->class))),
+                // With the exemptions, what a rule is not about is accounted for too, so the rule runs there and says what it finds.
+                'except' => $exemptions ? [] : [...$PhpStanRule->except],
+                'identifier' => self::identifierOf($PhpStanRule),
                 'prefix' => $this->identifierPrefix,
                 'tip' => $PhpStanRule->tip,
+                ...($exemptions ? ['accounted' => array_map(fn (array $one): array => [$one['place'], $one['tag']], $accountedOf[$index] ?? [])] : []),
             ]);
             $placed['arguments']['Check'] = "@check$index";
             $services["rule$index"] = [...$placed, 'tags' => ['phpstan.rules.rule', $PhpStanRule->class]];
@@ -218,6 +223,28 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         ];
     }
 
+    /**
+     * A tag is the one place of the findings that have it, so that an ignore of it means one thing. Two different places with one tag are refused.
+     * The same place of two rules that share an identifier has one tag, and is not refused, as the two rules account for one place.
+     *
+     * @param  array<int, list<array{place: string, tag: string, mayChangeNothing: bool}>>  $accountedOf  what each rule accounts for, by its index
+     *
+     * @throws InvalidArgumentException when two places have one tag
+     */
+    private static function assertTags(Ratify $Ratify, array $accountedOf): void
+    {
+        $taken = [];
+
+        foreach ($Ratify->all(PhpStanRule::class) as $index => $PhpStanRule) {
+            foreach ($accountedOf[$index] ?? [] as $one) {
+                $taken[$one['tag']] ??= [$PhpStanRule->key(), $one['place']];
+                [$key, $place] = $taken[$one['tag']];
+
+                $place === $one['place'] || throw new InvalidArgumentException("$key accounts for $place and {$PhpStanRule->key()} accounts for {$one['place']}, which are both tagged {$one['tag']}. Give one of the rules another identifier, or write the places apart.");
+            }
+        }
+    }
+
     /** @throws InvalidArgumentException when two rules have one name, by which the JSON knows them */
     private static function assertNames(Ratify $Ratify): void
     {
@@ -249,7 +276,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         $roots = array_keys($Ratify->Source->roots);
 
         foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
-            foreach ($PhpStanRule->places() as $place) {
+            foreach ($PhpStanRule->subjectPlaces() as $place) {
                 if (! array_any($roots, fn (string $root): bool => str_starts_with("$place\\", "$root\\")) || $Ratify->pathsOf($place) !== []) {
                     continue;
                 }
@@ -261,14 +288,98 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         }
     }
 
-    /** @return list<array<string, string|bool>> */
-    private function ignoreErrors(Ratify $Ratify): array
+    /**
+     * @param  list<DisabledRule>  $offs  the exemptions of the tool
+     * @param  array<int, list<array{place: string, tag: string, mayChangeNothing: bool}>>  $accountedOf  what each rule accounts for, by its index
+     * @return list<array<string, string|bool>>
+     */
+    private function ignoreErrors(Ratify $Ratify, array $offs, array $accountedOf): array
     {
-        return array_values(array_map(fn (DisabledRule $Off): array => [
+        $entries = array_values(array_map(fn (DisabledRule $Off): array => [
             'identifier' => $Off->rule,
             'path' => "$Ratify->root/$Off->path".(str_ends_with($Off->path, '.php') ? '' : '/*'),
             ...$Off->mayChangeNothing ? ['reportUnmatched' => false] : [],
-        ], array_filter($Ratify->disabledRulesFor($this), fn (DisabledRule $Off): bool => self::isIdentifier($Off->rule))));
+        ], array_filter($offs, fn (DisabledRule $Off): bool => self::isIdentifier($Off->rule))));
+
+        // A tag is on the findings of one place only, so its entry matches nothing else. Rules that share a tag share the entry, which is strict if either is.
+        $strict = [];
+
+        foreach ($accountedOf as $accounted) {
+            foreach ($accounted as $one) {
+                $strict[$one['tag']] = ($strict[$one['tag']] ?? false) || ! $one['mayChangeNothing'];
+            }
+        }
+
+        // It reports when nothing is in the place.
+        foreach ($strict as $tag => $isStrict) {
+            $entries[] = ['identifier' => "$this->identifierPrefix.$tag", ...($isStrict ? [] : ['reportUnmatched' => false])];
+        }
+
+        return $entries;
+    }
+
+    /** The identifier of a rule's errors, which the tags of its exemptions begin with too. */
+    private static function identifierOf(PhpStanRule $PhpStanRule): string
+    {
+        return $PhpStanRule->identifier ?? $PhpStanRule->name ?? lcfirst((string) preg_replace('/Rule$/', '', self::basename($PhpStanRule->class)));
+    }
+
+    /**
+     * What each rule accounts for, by its index in the definition. An exemption is of a rule by its class, or by its key.
+     *
+     * @param  list<DisabledRule>  $offs
+     * @return array<int, list<array{place: string, tag: string, mayChangeNothing: bool}>>
+     */
+    private static function accountedOf(Ratify $Ratify, array $offs): array
+    {
+        $accountedOf = [];
+
+        foreach ($Ratify->all(PhpStanRule::class) as $index => $PhpStanRule) {
+            $accountedOf[$index] = self::accounted($PhpStanRule, array_values(array_filter(
+                $offs,
+                fn (DisabledRule $Off): bool => in_array($Off->rule, [$PhpStanRule->class, $PhpStanRule->key()], true),
+            )));
+        }
+
+        return $accountedOf;
+    }
+
+    /**
+     * The places a rule accounts for: each name of its `except:`, and each exemption of it, each with the tag that findings in that place get.
+     * The most specific first, so that a class comes before the folder that it is in.
+     *
+     * @param  list<DisabledRule>  $offs  the exemptions of this rule
+     * @return list<array{place: string, tag: string, mayChangeNothing: bool}>
+     */
+    private static function accounted(PhpStanRule $PhpStanRule, array $offs): array
+    {
+        $places = [];
+
+        // An except: name that is also exempt stays strict, as the exemption is taken after it.
+        foreach (Name::all($PhpStanRule->except) as $place) {
+            $places[$place] = false;
+        }
+
+        foreach ($offs as $Off) {
+            // The root is '' in an exemption. A place of '/' is every path, so it matches each file, and sorts last as the root should.
+            $place = $Off->class ?? ($Off->path === '' ? '/' : $Off->path);
+            $places[$place] = ($places[$place] ?? true) && $Off->mayChangeNothing;
+        }
+
+        $accounted = [];
+
+        foreach ($places as $place => $mayChangeNothing) {
+            $sanitised = trim((string) preg_replace('/[^A-Za-z0-9]+/', '.', (string) $place), '.');
+            $accounted[] = [
+                'place' => (string) $place,
+                'tag' => 'exempt.'.self::identifierOf($PhpStanRule).'.'.($sanitised === '' ? 'root' : $sanitised),
+                'mayChangeNothing' => $mayChangeNothing,
+            ];
+        }
+
+        usort($accounted, fn (array $one, array $other): int => strlen($other['place']) <=> strlen($one['place']));
+
+        return $accounted;
     }
 
     /** One of PHPStan's own has no namespace. */

@@ -6,6 +6,8 @@ use PHPStan\Analyser\Scope;
 use Tests\PhpStan\FixtureRuleTestCase;
 use Zerotoprod\RatifyPlugins\PhpStan\FileCheck;
 use Zerotoprod\RatifyPlugins\PhpStan\Finding;
+use Zerotoprod\RatifyPlugins\PhpStan\PlacedRule;
+use Zerotoprod\RatifyPlugins\PhpStan\Places;
 use Zerotoprod\RatifyPlugins\PhpStan\Syntax;
 
 pest()->extend(FixtureRuleTestCase::class);
@@ -38,4 +40,24 @@ it('reports each identifier once on a line', function () {
 it('applies the fixes of a line together', function () {
     $this->useRule(literalRule());
     $this->fix(__DIR__.'/Fixtures/PlacedRule-fix.php', __DIR__.'/Fixtures/PlacedRule-fix.php.fixed');
+});
+
+it('tags what a rule finds in an accounted place, and nothing else', function () {
+    $this->useRule(new PlacedRule(new Places, literalRule(), accounted: [[__DIR__.'/Fixtures/PlacedRule-fix.php', 'exempt.literal.fix']]));
+    $errors = $this->gatherAnalyserErrors([__DIR__.'/Fixtures/PlacedRule-fix.php', __DIR__.'/Fixtures/PlacedRule-exempt.php']);
+
+    $lines = array_map(fn ($Error): string => "{$Error->getLine()} {$Error->getIdentifier()} {$Error->getMessage()}", $errors);
+    sort($lines);
+
+    expect($lines)->toBe([
+        '5 app.exempt.literal.fix A number in Fixtures\PlacedRule.',
+        '5 app.exempt.literal.fix A text.',
+        '5 app.number A number in Fixtures\PlacedRule.',
+        '5 app.text A text.',
+    ]);
+});
+
+it('applies no fix to what an exemption accounts for', function () {
+    $this->useRule(new PlacedRule(new Places, literalRule(), accounted: [[__DIR__.'/Fixtures/PlacedRule-exempt.php', 'exempt.literal.fix']]));
+    $this->fix(__DIR__.'/Fixtures/PlacedRule-exempt.php', __DIR__.'/Fixtures/PlacedRule-exempt.php.fixed');
 });

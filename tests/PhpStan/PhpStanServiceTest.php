@@ -19,5 +19,5 @@ it('runs a rule with its options and what it shares', function () {
 it('turns off what an exemption names of it', function () {
     $this->useRule(PlantedRule::class);
 
-    expect(array_map(fn (Error $Error): ?int => $Error->getLine(), $this->gatherAnalyserErrors([__DIR__.'/Fixtures/Off/calls.php'])))->toBe([3]);
+    expect(array_map(fn (Error $Error): string => $Error->getLine().' '.$Error->getIdentifier(), $this->gatherAnalyserErrors([__DIR__.'/Fixtures/Off/calls.php'])))->toBe(['3 app.planted', '4 app.exempt.planted.tests.PhpStan.Fixtures.Off']);
 });

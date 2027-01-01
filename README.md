@@ -192,6 +192,8 @@ includes:
 
 Since the level and paths are specified by your definition, you should remove them from your `phpstan.neon` file.
 
+`except:` names are checked like `in:` names, and `ratify --test` reports one that is not there.
+
 <a name="phpstan-error-identifiers"></a>
 #### Error Identifiers
 

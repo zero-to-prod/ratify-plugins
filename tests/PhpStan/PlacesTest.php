@@ -2,6 +2,7 @@
 
 use Symfony\Component\Process\Process;
 use Tests\PhpStan\Fixtures\PlantedRule;
+use Tests\Project\Layer;
 use Zerotoprod\Ratify\Problem;
 use Zerotoprod\Ratify\Ratify;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
@@ -89,4 +90,29 @@ it('reports a place among the calls of a rule that is not there', function () {
 
     expect(placeProblems($Ratify))->toBe(['missingFolder: There is no Acme\Gone, which '.$Ratify->all(PhpStanRule::class)[0]->key().' is about.'])
         ->and(fn () => $Ratify->tool(PhpStan::class)->config($Ratify))->toThrow(InvalidArgumentException::class, 'is about Acme\Gone');
+});
+
+it('reports an except that is not there, as ratify reports an in, and still builds the configuration', function () {
+    $Ratify = new Ratify(placesRoot(), [new PhpStan(paths: ['src'], level: 0), new PhpStanRule(PlantedRule::class, except: ['Acme\Gone'])], ['Acme' => 'src']);
+
+    expect(placeProblems($Ratify))->toBe(['missingFolder: There is no Acme\Gone, which '.PlantedRule::class.' is about.'])
+        ->and(fn () => $Ratify->tool(PhpStan::class)->config($Ratify))->not->toThrow(InvalidArgumentException::class);
+});
+
+it('reports an except path that is not there, as ratify reports an in path, and still builds the configuration', function () {
+    $Ratify = new Ratify(placesRoot(), [new PhpStan(paths: ['src'], level: 0), new PhpStanRule(PlantedRule::class, except: ['src/Gone'])], ['Acme' => 'src']);
+
+    expect(placeProblems($Ratify))->toBe(['missingFolder: There is no src/Gone, which '.PlantedRule::class.' is about.'])
+        ->and(fn () => $Ratify->tool(PhpStan::class)->config($Ratify))->not->toThrow(InvalidArgumentException::class);
+});
+
+it('names the except among the places of a rule, after in and before mustExist', function () {
+    $PhpStanRule = new PhpStanRule(PlantedRule::class, in: ['Acme\Orders'], except: ['Acme\Gone', 'Acme\Orders\Place'], mayMatchNothing: ['Acme\Gone'], mustExist: ['app/<Name>']);
+
+    expect($PhpStanRule->places())->toBe(['Acme\Orders', 'Acme\Orders\Place', 'app/*'])
+        ->and($PhpStanRule->subjectPlaces())->toBe(['Acme\Orders', 'app/*']);
+});
+
+it('names an enum case in except by its value', function () {
+    expect((new PhpStanRule(PlantedRule::class, except: [Layer::actions]))->places())->toBe(['Acme\Fixture\Actions']);
 });
