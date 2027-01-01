@@ -249,7 +249,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         $roots = array_keys($Ratify->Source->roots);
 
         foreach ($Ratify->all(PhpStanRule::class) as $PhpStanRule) {
-            foreach ($PhpStanRule->places() as $place) {
+            foreach ($PhpStanRule->subjectPlaces() as $place) {
                 if (! array_any($roots, fn (string $root): bool => str_starts_with("$place\\", "$root\\")) || $Ratify->pathsOf($place) !== []) {
                     continue;
                 }

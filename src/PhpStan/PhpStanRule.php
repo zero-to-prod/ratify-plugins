@@ -52,10 +52,31 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
         return $this->name === null ? $this->class : "$this->class:$this->name";
     }
 
-    /** @return list<string> the namespaces, classes and paths of `in` and `mustExist`, for ratify to say which are not there */
+    /** @return list<string> the namespaces, classes and paths of `in`, `except` and `mustExist`, for ratify to say which are not there */
     public function places(): array
     {
-        $named = array_diff(Name::all([...$this->in ?? [], ...$this->mustExist]), Name::all($this->mayMatchNothing));
+        return self::named([...$this->in ?? [], ...$this->except, ...$this->mustExist], $this->mayMatchNothing);
+    }
+
+    /**
+     * The places the rule is about. One that is not there leaves the rule with nothing to report, which PHPStan refuses. An `except`
+     * that is not there only excludes nothing, and ratify reports it.
+     *
+     * @return list<string>
+     */
+    public function subjectPlaces(): array
+    {
+        return self::named([...$this->in ?? [], ...$this->mustExist], $this->mayMatchNothing);
+    }
+
+    /**
+     * @param  list<BackedEnum|string>  $places
+     * @param  list<BackedEnum|string>  $mayMatchNothing
+     * @return list<string>
+     */
+    private static function named(array $places, array $mayMatchNothing): array
+    {
+        $named = array_diff(Name::all($places), Name::all($mayMatchNothing));
 
         // Ratify reads a `<Name>` in a namespace, and not in a path, and does not look for a whole path.
         return array_values(array_map(
