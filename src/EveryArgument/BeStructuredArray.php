@@ -4,6 +4,7 @@ namespace Zerotoprod\RatifyPlugins\EveryArgument;
 
 use BackedEnum;
 use InvalidArgumentException;
+use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -23,15 +24,19 @@ final readonly class BeStructuredArray implements Checked
      * @param  class-string<BackedEnum>  $keys  the enum whose values name the keys
      * @param  class-string<BackedEnum>|list<class-string<BackedEnum>>  $values  the enum or enums whose values are the fixed string values
      * @param  bool  $nonEmpty  whether an empty array does not pass
+     * @param  list<BackedEnum>  $required  the cases of `keys` that the array must have as keys. A nested array does not need them
      *
-     * @throws InvalidArgumentException when there is no value enum
+     * @throws InvalidArgumentException when there is no value enum, or a required case is not a case of `keys`
      */
     public function __construct(
         private string $keys,
         private string|array $values,
         private bool $nonEmpty = true,
+        private array $required = [],
     ) {
         $this->valueEnums() !== [] || throw new InvalidArgumentException('BeStructuredArray has no value enum, so nothing would pass.');
+        array_all($required, fn (BackedEnum $Case): bool => $Case instanceof $keys)
+            || throw new InvalidArgumentException("BeStructuredArray requires a key that is not a case of $keys, so nothing would pass.");
     }
 
     public function check(ReflectionProvider $ReflectionProvider, Places $Places): void
@@ -43,6 +48,7 @@ final readonly class BeStructuredArray implements Checked
     {
         return $Expr instanceof Expr\Array_
             && (! $this->nonEmpty || $Expr->items !== [])
+            && array_all($this->required, fn (BackedEnum $Case): bool => $this->hasKey($Expr, $Case, $Scope))
             && $this->validArray($Expr, $Scope);
     }
 
@@ -54,11 +60,17 @@ final readonly class BeStructuredArray implements Checked
     /** @return array<string, mixed> */
     public function jsonSerialize(): array
     {
-        return ['beStructuredArray' => [
+        $definition = [
             'keys' => $this->keys,
             'values' => $this->values,
             'nonEmpty' => $this->nonEmpty,
-        ]];
+        ];
+
+        if ($this->required !== []) {
+            $definition['required'] = array_map(fn (BackedEnum $Case): string => $Case->name, $this->required);
+        }
+
+        return ['beStructuredArray' => $definition];
     }
 
     private function validArray(Expr\Array_ $Array_, Scope $Scope): bool
@@ -78,6 +90,15 @@ final readonly class BeStructuredArray implements Checked
         }
 
         return true;
+    }
+
+    private function hasKey(Expr\Array_ $Array_, BackedEnum $Case, Scope $Scope): bool
+    {
+        return array_any($Array_->items, fn (Node\ArrayItem $Item): bool => $Item->key instanceof Expr\PropertyFetch
+            && $this->isEnumValue($Item->key, $Scope, [$Case::class])
+            && $Item->key->var instanceof Expr\ClassConstFetch
+            && $Item->key->var->name instanceof Identifier
+            && $Item->key->var->name->toString() === $Case->name);
     }
 
     private function validValue(Expr $Expr, Scope $Scope): bool

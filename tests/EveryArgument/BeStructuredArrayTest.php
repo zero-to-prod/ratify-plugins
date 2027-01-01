@@ -94,3 +94,36 @@ it('serializes and validates one or more value enums', function () {
         ->toThrow(InvalidArgumentException::class, 'stdClass is not an enum of strings.')
         ->and(fn () => new BeStructuredArray(CacheKey::class, []))->toThrow(InvalidArgumentException::class, 'BeStructuredArray has no value enum, so nothing would pass.');
 });
+
+it('requires the required keys in the outer array only', function () {
+    require_once __DIR__.'/Fixtures/BeStructuredArrayRequired.php';
+
+    FixtureRuleTestCase::define([
+        new EveryArgument(
+            calls: ['Acme\Fixture\Fixtures\BeStructuredArrayRequired\Recorder' => ['take' => 0]],
+            must: new BeStructuredArray(SessionKey::class, CacheKey::class, required: [SessionKey::pendingOrder, SessionKey::errors]),
+            instead: 'Name keys with SessionKey, fix values with CacheKey, and include pendingOrder and errors.',
+            name: 'requiredKeys',
+        ),
+    ]);
+
+    $this->assertReportsMarkedLines($this->useDefined(), __DIR__.'/Fixtures/BeStructuredArrayRequired.php');
+});
+
+it('serializes required keys only when there are some', function () {
+    $Plain = new BeStructuredArray(CacheKey::class, SessionKey::class);
+    $Required = new BeStructuredArray(SessionKey::class, CacheKey::class, required: [SessionKey::pendingOrder, SessionKey::errors]);
+
+    expect($Plain->jsonSerialize())->toBe(['beStructuredArray' => [
+        'keys' => CacheKey::class,
+        'values' => SessionKey::class,
+        'nonEmpty' => true,
+    ]])
+        ->and($Required->jsonSerialize())->toBe(['beStructuredArray' => [
+            'keys' => SessionKey::class,
+            'values' => CacheKey::class,
+            'nonEmpty' => true,
+            'required' => ['pendingOrder', 'errors'],
+        ]])
+        ->and(fn () => new BeStructuredArray(SessionKey::class, CacheKey::class, required: [CacheKey::exchangeRates]))->toThrow(InvalidArgumentException::class, 'requires a key that is not a case of Acme\Fixture\Enums\SessionKey');
+});
