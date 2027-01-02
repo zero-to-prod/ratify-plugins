@@ -31,6 +31,7 @@ final class PlacedRule implements Rule
      * @param  FileCheck|NodeCheck<covariant Node>  $Check
      * @param  list<string>|null  $in  the only places it is about, as Places takes them. Everywhere without it
      * @param  list<string>  $except  places it is not about, among them those that are exempt
+     * @param  list<string>  $owners  places it is not about because they own what it forbids. They are left out of `applies()` only, so none is accounted for
      * @param  string  $identifier  that of a finding without one
      * @param  string  $prefix  what each identifier begins with
      * @param  string|null  $tip  a line of advice under each message
@@ -44,6 +45,7 @@ final class PlacedRule implements Rule
         private readonly FileCheck|NodeCheck $Check,
         private readonly ?array $in = null,
         private readonly array $except = [],
+        private readonly array $owners = [],
         private readonly string $identifier = 'rule',
         private readonly string $prefix = 'app',
         private readonly ?string $tip = null,
@@ -137,7 +139,7 @@ final class PlacedRule implements Rule
     /** @param  list<string>  $names */
     private function applies(array $names): bool
     {
-        return $this->applies[implode('|', $names)] ??= ($this->in === null || $this->Places->isIn($names, ...$this->in)) && ! $this->Places->isIn($names, ...$this->except);
+        return $this->applies[implode('|', $names)] ??= ($this->in === null || $this->Places->isIn($names, ...$this->in)) && ! $this->Places->isIn($names, ...$this->except, ...$this->owners);
     }
 
     /** @param  non-empty-list<Finding>  $findings */

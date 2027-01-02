@@ -3,6 +3,7 @@
 use Symfony\Component\Process\Process;
 use Tests\PhpStan\Fixtures\TextFixRule;
 use Tests\Project;
+use Zerotoprod\Ratify\Exclusion;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\Ratify;
@@ -339,4 +340,56 @@ it('places an except selector by the classes that have its attribute, and by its
             ['attribute:Acme\Nothing', 'exempt.strlen.attribute.Acme.Nothing'],
             ['Acme\Fixture\Helpers', 'exempt.strlen.Acme.Fixture.Helpers'],
         ]);
+});
+
+// Owners are left out of a rule as an except is, but they are not exemptions: nothing is accounted for, nothing is ignored, and one that changes nothing is not reported.
+
+it('leaves out an owner as an except is, and accounts for none', function () {
+    $Ratify = exemptionsDefinition([
+        new ForbiddenCall(['strlen'], instead: 'No.', name: 'strlen', owners: ['Acme\Fixture\Helpers']),
+    ]);
+
+    expect($Ratify->tool(PhpStan::class)->config($Ratify))
+        ->toHaveKey('services.rule0.arguments.except', [])
+        ->toHaveKey('services.rule0.arguments.owners', ['Acme\Fixture\Helpers'])
+        ->toHaveKey('services.rule0.arguments.accounted', [])
+        ->toHaveKey('parameters.ignoreErrors', []);
+});
+
+it('writes an owner as a plain list in the definition, and not as an exclusion', function () {
+    /** @var PhpStanRule $Rule */
+    $Rule = new ForbiddenCall(['strlen'], instead: 'No.', name: 'strlen', owners: ['Acme\Owner'])->define()[0];
+    $definition = $Rule->jsonSerialize();
+
+    expect($definition['owners'])->toBe(['Acme\Owner'])
+        ->and($definition['except'])->toBeInstanceOf(Exclusion::class);
+});
+
+it('writes no owners in the definition when there are none, so that it reads as it did', function () {
+    /** @var PhpStanRule $Rule */
+    $Rule = new ForbiddenCall(['strlen'], instead: 'No.', name: 'strlen')->define()[0];
+    $definition = $Rule->jsonSerialize();
+
+    expect($definition)->not->toHaveKey('owners');
+});
+
+it('reports nothing in an owner, and an owner that changes nothing is not reported', function () {
+    $root = exemptionsProject([
+        'src/Owner/Bad.php' => '<?php namespace Acme\Owner; final class Bad { public function b(): int { return strlen("x"); } }',
+        'src/Stale/Fine.php' => '<?php namespace Acme\Stale; final class Fine { public function a(): int { return 1; } }',
+        'src/Dirty/Bad.php' => '<?php namespace Acme\Dirty; final class Bad { public function b(): int { return strlen("x"); } }',
+    ]);
+
+    try {
+        $Process = analyseExemptions(new Ratify($root, [
+            new PhpStan(['src'], 0),
+            new ForbiddenCall(['strlen'], instead: 'No.', name: 'strlen', owners: ['Acme\Owner', 'Acme\Stale']),
+        ], ['Acme' => 'src']), $root, ['-v', '--error-format=raw']);
+
+        expect(exemptionsErrors($Process, $root))->toBe([
+            'app.strlen src/Dirty/Bad.php:1 strlen() is not called here. No.',
+        ]);
+    } finally {
+        exemptionsRemove($root);
+    }
 });

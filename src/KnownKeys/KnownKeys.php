@@ -17,6 +17,7 @@ final readonly class KnownKeys implements Preset
      * @param  string|null  $name  what an exemption calls it, as `KnownKeysRule:name`, and its identifier
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
      * @param  list<BackedEnum|string>  $except  places it is not about
+     * @param  list<BackedEnum|string>  $owners  places it is not about, as the owners of what it forbids. None is accounted for, so one that changes nothing is not reported
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
      * @param  array<string, int>  $builders  what builds one, with the position of the array. `__construct` is `new`
      * @param  class-string|null  $attribute  what says where a property is read from
@@ -32,6 +33,7 @@ final readonly class KnownKeys implements Preset
         private ?string $name = null,
         private ?array $in = null,
         private array $except = [],
+        private array $owners = [],
         private array $mayMatchNothing = [],
         private array $builders = ['from' => 0],
         private ?string $attribute = null,
@@ -60,6 +62,7 @@ final readonly class KnownKeys implements Preset
             name: $this->name,
             in: $this->in,
             except: $this->except,
+            owners: $this->owners,
             mayMatchNothing: $this->mayMatchNothing,
             tip: $this->instead,
         )];

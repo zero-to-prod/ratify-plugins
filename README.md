@@ -194,6 +194,12 @@ Since the level and paths are specified by your definition, you should remove th
 
 `except:` names are checked like `in:` names, and `ratify --test` reports one that is not there.
 
+`owners:` is also left out of a rule, as `except:` is, but it is not an exemption. It names the places that own what the rule forbids, such as the folder of the actions that dispatch events. Nothing is accounted for in them, so a rule does not report one that changes nothing, and it is written in the definition as a plain list rather than as an exclusion, so adding one does not read as an exception:
+
+```php
+new ForbiddenCall(['event'], instead: 'Dispatch the event from an action.', name: 'events', in: [Layer::app], owners: [Layer::actions]),
+```
+
 <a name="phpstan-error-identifiers"></a>
 #### Error Identifiers
 
@@ -306,6 +312,8 @@ new ForbiddenText('/<script>/', 'Move the script to a file.', 'noInlineScripts',
 ```
 
 Each `except` path, and each exemption of the rule, must have a file with the text under it. Otherwise it changes nothing, and the test fails. An exemption may be marked `mayChangeNothing: true` to allow this, but an `except` path may not, so remove it when nothing under it has the text. `ratify --test` also reports an `except` path, or an `in` folder, that is not there.
+
+An `owners` path is left out in the same way, but nothing is accounted for in it, so it is not reported for changing nothing.
 
 <a name="forbidding-functions"></a>
 #### Forbidding Functions

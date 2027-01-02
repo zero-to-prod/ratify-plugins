@@ -138,6 +138,8 @@ final readonly class PhpStan implements LooksAt, OwnsRules
                 'in' => $PhpStanRule->in,
                 // With the exemptions, what a rule is not about is accounted for too, so the rule runs there and says what it finds.
                 'except' => $exemptions ? [] : self::exceptOf($Ratify, $PhpStanRule),
+                // Owners are left out in both runs, as they are not exemptions: nothing is ignored for them, so none is reported as changing nothing.
+                'owners' => $PhpStanRule->owners,
                 'identifier' => self::identifierOf($PhpStanRule),
                 'prefix' => $this->identifierPrefix,
                 'tip' => $PhpStanRule->tip,

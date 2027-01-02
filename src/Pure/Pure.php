@@ -38,6 +38,7 @@ final readonly class Pure implements Preset
      * @param  string|null  $name  what an exemption calls it, as `PureRule:name`, and its identifier
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
      * @param  list<BackedEnum|string>  $except  places it is not about, such as the trait or base class of the classes held pure
+     * @param  list<BackedEnum|string>  $owners  places it is not about, as the owners of what it forbids. None is accounted for, so one that changes nothing is not reported
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places and class keys that may match nothing
      * @param  list<BackedEnum|string>  $mayUse  what else they may use: classes, each with those that extend it, places, and functions of packages and the project. Any other is reported
      * @param  array<int|string, mixed>  $mustNotUse  what is reported after all, as `calls`. The key `*` is any class
@@ -48,6 +49,7 @@ final readonly class Pure implements Preset
         private ?string $name = null,
         private ?array $in = null,
         private array $except = [],
+        private array $owners = [],
         private array $mayMatchNothing = [],
         private array $mayUse = self::pure,
         private array $mustNotUse = self::impure,
@@ -66,6 +68,7 @@ final readonly class Pure implements Preset
             name: $this->name,
             in: $this->in,
             except: $this->except,
+            owners: $this->owners,
             mayMatchNothing: $this->mayMatchNothing,
             tip: $this->instead,
             mustExist: CallList::places($this->mustNotUse, $this->mayMatchNothing),

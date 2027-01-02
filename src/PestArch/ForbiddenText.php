@@ -19,10 +19,11 @@ final readonly class ForbiddenText implements ArchTest, JsonSerializable, NamesP
      * @param  list<string>  $in  the folders, from the root
      * @param  string  $files  the names of the files, as a glob
      * @param  list<string>  $except  the files and folders, from the root, that it is not about
+     * @param  list<string>  $owners  the files and folders, from the root, that own what it forbids. None is accounted for, so one that changes nothing is not reported
      *
      * @throws InvalidArgumentException when there is no folder, or the matching is not a regular expression, which would match nothing
      */
-    public function __construct(public string $matching, public string $instead, public string $name, public array $in, public string $files = '*.php', public array $except = [])
+    public function __construct(public string $matching, public string $instead, public string $name, public array $in, public string $files = '*.php', public array $except = [], public array $owners = [])
     {
         $in !== [] || throw new InvalidArgumentException("$name has no folder.");
         @preg_match($matching, '') !== false || throw new InvalidArgumentException("$name has $matching as its matching, which is not a regular expression.");
@@ -36,7 +37,7 @@ final readonly class ForbiddenText implements ArchTest, JsonSerializable, NamesP
     /** @return list<string> the folders, and what it is not about, that have to be there */
     public function places(): array
     {
-        return array_values(array_unique([...$this->in, ...$this->except]));
+        return array_values(array_unique([...$this->in, ...$this->except, ...$this->owners]));
     }
 
     /** @return array<string, mixed> */
@@ -50,6 +51,8 @@ final readonly class ForbiddenText implements ArchTest, JsonSerializable, NamesP
             'files' => $this->files,
             // Only when it is used, so that a definition without it reads as it did.
             ...($this->except === [] ? [] : ['except' => new Exclusion($this->except)]),
+            // Only when it is used, as an owner is not an exemption, so it is a plain list.
+            ...($this->owners === [] ? [] : ['owners' => $this->owners]),
         ];
     }
 
@@ -59,7 +62,8 @@ final readonly class ForbiddenText implements ArchTest, JsonSerializable, NamesP
         [$pattern, $message, $names, $rule] = [$this->matching, $this->instead, $this->files, $this->name];
         $PestArch = $Ratify->tool(PestArch::class);
         $ignored = $PestArch->offPaths($Ratify, $this->name);
-        $except = array_map(fn (string $place): string => "$Ratify->root/$place", $this->except);
+        // Owners are ignored like excepted places, but never accounted for.
+        $except = array_map(fn (string $place): string => "$Ratify->root/$place", [...$this->except, ...$this->owners]);
         // Each exemption and each excepted place must have a match under it, or it changes nothing.
         $accounted = [
             ...array_map(fn (DisabledRule $Off): array => ['why' => "The exemption of $this->name in $Off->path", 'path' => "$Ratify->root/$Off->path", 'mayChangeNothing' => $Off->mayChangeNothing], $PestArch->offRules($Ratify, $this->name)),

@@ -26,7 +26,7 @@ it('keeps the shared arguments in the order of the grammar', function (string $c
         array_shift($parameters);
     }
 
-    $shared = ['must', 'instead', 'name', 'in', 'except', 'mayMatchNothing'];
+    $shared = ['must', 'instead', 'name', 'in', 'except', 'owners', 'mayMatchNothing'];
     $expected = array_values(array_filter($shared, fn (string $name): bool => in_array($name, $parameters, true)));
     $actual = array_values(array_filter($parameters, fn (string $name): bool => in_array($name, $shared, true)));
 

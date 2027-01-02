@@ -15,6 +15,7 @@ final readonly class ForbiddenArrayKey implements Preset
      * @param  string|null  $instead  what to do instead, added to the message
      * @param  string|null  $name  what an exemption calls it, as `ForbiddenArrayKeyRule:name`, and its identifier
      * @param  list<BackedEnum|string>  $except  places it is not about
+     * @param  list<BackedEnum|string>  $owners  places it is not about, as the owners of what it forbids. None is accounted for, so one that changes nothing is not reported
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
      * @param  array<string, int>  $builders  the calls that build an array, by name, with the position of the array
      * @param  bool  $returns  whether a returned array is checked
@@ -28,6 +29,7 @@ final readonly class ForbiddenArrayKey implements Preset
         private ?string $instead = null,
         private ?string $name = null,
         private array $except = [],
+        private array $owners = [],
         private array $mayMatchNothing = [],
         private array $builders = ['from' => 0],
         private bool $returns = true,
@@ -63,6 +65,7 @@ final readonly class ForbiddenArrayKey implements Preset
             name: $this->name,
             in: $this->in,
             except: $this->except,
+            owners: $this->owners,
             mayMatchNothing: $this->mayMatchNothing,
             identifier: $this->identifier,
         )];

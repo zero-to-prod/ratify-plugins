@@ -75,6 +75,8 @@ it('checks each except and each exemption of a text rule, and accepts one with a
     'an except of the file that has the text' => [projectWithText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], except: ['views/broken.blade.php'])],
     'an except of a file with no text' => [projectWithoutText(), false, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], except: ['views/clean.blade.php'])],
     'an except of a path that is not there' => [projectWithoutText(), false, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], except: ['views/gone.blade.php'])],
+    'an owner of the file that has the text' => [projectWithText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], owners: ['views/broken.blade.php'])],
+    'an owner of a file with no text, which is not reported' => [projectWithoutText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views'], owners: ['views/clean.blade.php'])],
     'a strict exemption of a file with no text' => [projectWithoutText(), false, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views']), new Exempt('views/clean.blade.php', from: 'text', because: 'A file.')],
     'an exemption of a file with no text, that may change nothing' => [projectWithoutText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views']), new Exempt('views/clean.blade.php', from: 'text', because: 'A file.', mayChangeNothing: true)],
     'an exemption of the file that has the text' => [projectWithText(), true, new ForbiddenText('/planted\(/', 'Do not.', 'text', ['views']), new Exempt('views/broken.blade.php', from: 'text', because: 'A file.')],
@@ -142,7 +144,8 @@ function printedRule(ForbiddenText $ForbiddenText): array
 
 it('prints a text rule as it did, until it has an except', function () {
     expect(printedRule(new ForbiddenText('/x/', 'Do not.', 'text', ['views'])))->toBe(['matching' => '/x/', 'instead' => 'Do not.', 'name' => 'text', 'in' => ['views'], 'files' => '*.php'])
-        ->and(printedRule(new ForbiddenText('/x/', 'Do not.', 'text', ['views'], except: ['views/a.blade.php'])))->toBe(['matching' => '/x/', 'instead' => 'Do not.', 'name' => 'text', 'in' => ['views'], 'files' => '*.php', 'except' => ['exclusion' => ['views/a.blade.php']]]);
+        ->and(printedRule(new ForbiddenText('/x/', 'Do not.', 'text', ['views'], except: ['views/a.blade.php'])))->toBe(['matching' => '/x/', 'instead' => 'Do not.', 'name' => 'text', 'in' => ['views'], 'files' => '*.php', 'except' => ['exclusion' => ['views/a.blade.php']]])
+        ->and(printedRule(new ForbiddenText('/x/', 'Do not.', 'text', ['views'], owners: ['views/a.blade.php'])))->toBe(['matching' => '/x/', 'instead' => 'Do not.', 'name' => 'text', 'in' => ['views'], 'files' => '*.php', 'owners' => ['views/a.blade.php']]);
 });
 
 it('reports no change in the ledger for a text rule that is not changed, and shows an except that is added', function () {

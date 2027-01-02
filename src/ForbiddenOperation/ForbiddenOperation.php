@@ -27,6 +27,7 @@ final readonly class ForbiddenOperation implements Preset
      * @param  string  $name  what an exemption calls it, as `ForbiddenOperationRule:name`, and its identifier
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. All of them without it
      * @param  list<BackedEnum|string>  $except  places it is not about, such as the class that does this
+     * @param  list<BackedEnum|string>  $owners  places it is not about, as the owners of what it forbids. None is accounted for, so one that changes nothing is not reported
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
      * @param  string  $operand  one of the operands
      *
@@ -39,6 +40,7 @@ final readonly class ForbiddenOperation implements Preset
         private string $name,
         private ?array $in = null,
         private array $except = [],
+        private array $owners = [],
         private array $mayMatchNothing = [],
         private string $operand = 'any',
     ) {
@@ -62,6 +64,7 @@ final readonly class ForbiddenOperation implements Preset
             name: $this->name,
             in: $this->in,
             except: $this->except,
+            owners: $this->owners,
             mayMatchNothing: $this->mayMatchNothing,
         )];
     }

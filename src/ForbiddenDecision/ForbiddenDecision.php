@@ -18,6 +18,7 @@ final readonly class ForbiddenDecision implements Preset
      * @param  string  $instead  what to do instead
      * @param  string|null  $name  what an exemption calls it, as `ForbiddenDecisionRule:name`, and its identifier
      * @param  list<BackedEnum|string>  $except  places it is not about
+     * @param  list<BackedEnum|string>  $owners  places it is not about, as the owners of what it forbids. None is accounted for, so one that changes nothing is not reported
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places that may match nothing
      * @param  list<string>  $asking  functions that only ask, such as is_null
      * @param  list<string>  $branching  functions that branch on their first argument
@@ -28,6 +29,7 @@ final readonly class ForbiddenDecision implements Preset
         private string $instead = 'Move it to a class that decides.',
         private ?string $name = null,
         private array $except = [],
+        private array $owners = [],
         private array $mayMatchNothing = [],
         private array $asking = [],
         private array $branching = [],
@@ -47,6 +49,7 @@ final readonly class ForbiddenDecision implements Preset
             name: $this->name,
             in: $this->in,
             except: $this->except,
+            owners: $this->owners,
             mayMatchNothing: $this->mayMatchNothing,
         )];
     }

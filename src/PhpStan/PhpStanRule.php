@@ -23,6 +23,7 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
      * @param  string|null  $name  what an exemption calls this one, as `Rule:name`, when the check is on more than once. It is the identifier unless there is another
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
      * @param  list<BackedEnum|string|HavingAttribute>  $except  places it is not about, and the classes that have an attribute are not about
+     * @param  list<BackedEnum|string>  $owners  places it is not about because they own what it forbids. Unlike `except`, none of them is accounted for, so one that changes nothing is not reported
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places and class keys that may match nothing
      * @param  string|null  $identifier  that of its errors. Without it that is the name, or the class without `Rule`, as `loadedRelation` for LoadedRelationRule
      * @param  string|null  $tip  a line of advice under the message
@@ -36,6 +37,7 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
         public ?string $name = null,
         public ?array $in = null,
         public array $except = [],
+        public array $owners = [],
         public array $mayMatchNothing = [],
         public ?string $identifier = null,
         public ?string $tip = null,
@@ -43,7 +45,7 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
     ) {
         $in !== [] || throw new InvalidArgumentException("{$this->key()} is about nowhere. Name a place in `in`, or leave it out for everywhere.");
 
-        foreach ([...$in ?? [], ...$this->exceptNames(), ...$mustExist] as $place) {
+        foreach ([...$in ?? [], ...$this->exceptNames(), ...$owners, ...$mustExist] as $place) {
             $name = $place instanceof BackedEnum ? (string) $place->value : $place;
             str_contains($name, '**') && throw new InvalidArgumentException("{$this->key()} has $name. ".Places::anyDepth);
         }
@@ -54,10 +56,10 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
         return $this->name === null ? $this->class : "$this->class:$this->name";
     }
 
-    /** @return list<string> the namespaces, classes and paths of `in`, `except` and `mustExist`, for ratify to say which are not there */
+    /** @return list<string> the namespaces, classes and paths of `in`, `except`, `owners` and `mustExist`, for ratify to say which are not there */
     public function places(): array
     {
-        return self::named([...$this->in ?? [], ...$this->exceptNames(), ...$this->mustExist], $this->mayMatchNothing);
+        return self::named([...$this->in ?? [], ...$this->exceptNames(), ...$this->owners, ...$this->mustExist], $this->mayMatchNothing);
     }
 
     /** @return list<BackedEnum|string> the places of `except`, without its selectors */
@@ -116,7 +118,8 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
     /** @return array<string, mixed> all that is given, for the definition as JSON */
     public function settings(): array
     {
-        return [...array_filter(['tip' => $this->tip, 'in' => $this->in, 'except' => $this->exceptAsText(), 'identifier' => $this->identifier]), ...$this->options];
+        // Owners are a plain list, not an Exclusion, so that adding one does not read as an exception.
+        return [...array_filter(['tip' => $this->tip, 'in' => $this->in, 'owners' => $this->owners, 'except' => $this->exceptAsText(), 'identifier' => $this->identifier]), ...$this->options];
     }
 
     /** @return array<string, mixed> what it says, with what it leaves out as that, so that leaving out more shows as weaker */
