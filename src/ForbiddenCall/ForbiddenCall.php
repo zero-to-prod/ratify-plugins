@@ -5,6 +5,7 @@ namespace Zerotoprod\RatifyPlugins\ForbiddenCall;
 use BackedEnum;
 use InvalidArgumentException;
 use Zerotoprod\Ratify\Preset;
+use Zerotoprod\Ratify\Selectors\HavingAttribute;
 use Zerotoprod\RatifyPlugins\PhpStan\CallList;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStanRule;
 
@@ -16,7 +17,7 @@ final readonly class ForbiddenCall implements Preset
      * @param  string  $instead  what to do instead
      * @param  string  $name  what an exemption calls it, as `ForbiddenCallRule:name`, and its identifier unless it has another
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
-     * @param  list<BackedEnum|string>  $except  places it is not about
+     * @param  list<BackedEnum|string|HavingAttribute>  $except  places it is not about, and the classes that have an attribute are not about
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places and class keys that may match nothing
      * @param  int  $minArguments  a call with fewer is allowed
      * @param  string|null  $identifier  that of its errors, when it has another than the name

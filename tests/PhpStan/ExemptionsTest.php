@@ -6,6 +6,7 @@ use Tests\Project;
 use Zerotoprod\Ratify\Exempt;
 use Zerotoprod\Ratify\Preset;
 use Zerotoprod\Ratify\Ratify;
+use Zerotoprod\Ratify\Selectors\HavingAttribute;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCall;
 use Zerotoprod\RatifyPlugins\ForbiddenCall\ForbiddenCallRule;
 use Zerotoprod\RatifyPlugins\PhpStan\PhpStan;
@@ -301,4 +302,41 @@ it('writes the file again when it is not what its name says, and keeps one that 
     } finally {
         unlink($file);
     }
+});
+
+it('accounts for each class that has the attribute of an except selector, and reports one that has it and is not about, or a selector that selects nothing', function () {
+    $root = exemptionsProject([
+        'src/Home/Marker.php' => '<?php namespace Acme\Home; #[\Attribute] final class Marker {}',
+        'src/Home/Uses.php' => '<?php namespace Acme\Home; #[Marker] final class Uses { public function b(): int { return strlen("x"); } }',
+        'src/Home/Stale.php' => '<?php namespace Acme\Home; #[Marker] final class Stale { public function a(): int { return 1; } }',
+        'src/Other/Bad.php' => '<?php namespace Acme\Other; final class Bad { public function b(): int { return strlen("x"); } }',
+    ]);
+
+    try {
+        $Process = analyseExemptions(new Ratify($root, [
+            new PhpStan(['src'], 0),
+            new ForbiddenCall(['strlen'], instead: 'No.', name: 'strlen', except: [new HavingAttribute('Acme\Home\Marker'), new HavingAttribute('Acme\Nothing')]),
+        ], ['Acme' => 'src']), $root, ['-v', '--error-format=raw']);
+
+        expect(exemptionsErrors($Process, $root))->toBe([
+            'app.strlen src/Other/Bad.php:1 strlen() is not called here. No.',
+            'ignore.unmatched - Ignored error pattern app.exempt.strlen.Acme.Home.Stale was not matched in reported errors.',
+            'ignore.unmatched - Ignored error pattern app.exempt.strlen.attribute.Acme.Nothing was not matched in reported errors.',
+        ]);
+    } finally {
+        exemptionsRemove($root);
+    }
+});
+
+it('places an except selector by the classes that have its attribute, and by its text when it selects none', function () {
+    $Ratify = exemptionsDefinition([
+        new ForbiddenCall(['strlen'], instead: 'No.', name: 'strlen', except: ['Acme\Fixture\Helpers', new HavingAttribute('Acme\Nothing')]),
+    ]);
+
+    expect($Ratify->tool(PhpStan::class)->config($Ratify, false))
+        ->toHaveKey('services.rule0.arguments.except', ['Acme\Fixture\Helpers', 'attribute:Acme\Nothing'])
+        ->and($Ratify->tool(PhpStan::class)->config($Ratify))->toHaveKey('services.rule0.arguments.accounted', [
+            ['attribute:Acme\Nothing', 'exempt.strlen.attribute.Acme.Nothing'],
+            ['Acme\Fixture\Helpers', 'exempt.strlen.Acme.Fixture.Helpers'],
+        ]);
 });

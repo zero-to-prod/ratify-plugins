@@ -137,7 +137,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
             $placed = self::service(PlacedRule::class, [
                 'in' => $PhpStanRule->in,
                 // With the exemptions, what a rule is not about is accounted for too, so the rule runs there and says what it finds.
-                'except' => $exemptions ? [] : [...$PhpStanRule->except],
+                'except' => $exemptions ? [] : self::exceptOf($Ratify, $PhpStanRule),
                 'identifier' => self::identifierOf($PhpStanRule),
                 'prefix' => $this->identifierPrefix,
                 'tip' => $PhpStanRule->tip,
@@ -335,7 +335,7 @@ final readonly class PhpStan implements LooksAt, OwnsRules
         $accountedOf = [];
 
         foreach ($Ratify->all(PhpStanRule::class) as $index => $PhpStanRule) {
-            $accountedOf[$index] = self::accounted($PhpStanRule, array_values(array_filter(
+            $accountedOf[$index] = self::accounted($PhpStanRule, self::exceptOf($Ratify, $PhpStanRule), array_values(array_filter(
                 $offs,
                 fn (DisabledRule $Off): bool => in_array($Off->rule, [$PhpStanRule->class, $PhpStanRule->key()], true),
             )));
@@ -345,18 +345,43 @@ final readonly class PhpStan implements LooksAt, OwnsRules
     }
 
     /**
-     * The places a rule accounts for: each name of its `except:`, and each exemption of it, each with the tag that findings in that place get.
+     * The places of a rule's `except:`, as names. Each selector in it stands for the classes that it selects, each one a place of its own,
+     * so that a class that has the attribute is accounted for, and one that is no longer selected is not. A selector that selects no class
+     * gives its own text, which no class is, so that the ignore of it matches nothing and is reported.
+     *
+     * @return list<string>
+     */
+    private static function exceptOf(Ratify $Ratify, PhpStanRule $PhpStanRule): array
+    {
+        $places = Name::all($PhpStanRule->exceptNames());
+
+        foreach ($PhpStanRule->exceptSelectors() as $Selector) {
+            $classes = [];
+
+            foreach ($Ratify->Subjects->all() as $Subject) {
+                $Subject->class !== null && $Selector->match($Subject) !== null && $classes[] = $Subject->class;
+            }
+
+            array_push($places, ...$classes === [] ? [PhpStanRule::attributeText($Selector)] : $classes);
+        }
+
+        return array_values(array_unique($places));
+    }
+
+    /**
+     * The places a rule accounts for: each place of its `except:`, and each exemption of it, each with the tag that findings in that place get.
      * The most specific first, so that a class comes before the folder that it is in.
      *
+     * @param  list<string>  $excepted  the places of its `except:`, from exceptOf()
      * @param  list<DisabledRule>  $offs  the exemptions of this rule
      * @return list<array{place: string, tag: string, mayChangeNothing: bool}>
      */
-    private static function accounted(PhpStanRule $PhpStanRule, array $offs): array
+    private static function accounted(PhpStanRule $PhpStanRule, array $excepted, array $offs): array
     {
         $places = [];
 
         // An except: name that is also exempt stays strict, as the exemption is taken after it.
-        foreach (Name::all($PhpStanRule->except) as $place) {
+        foreach ($excepted as $place) {
             $places[$place] = false;
         }
 

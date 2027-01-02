@@ -3,6 +3,7 @@
 namespace Zerotoprod\RatifyPlugins\PhpStan;
 
 use BackedEnum;
+use Closure;
 use InvalidArgumentException;
 use JsonSerializable;
 use PhpParser\Node;
@@ -10,6 +11,7 @@ use Zerotoprod\Ratify\Exclusion;
 use Zerotoprod\Ratify\Name;
 use Zerotoprod\Ratify\NamesPlaces;
 use Zerotoprod\Ratify\Selector;
+use Zerotoprod\Ratify\Selectors\HavingAttribute;
 use Zerotoprod\Ratify\SelectsClasses;
 
 /** A check that is on, where it applies, and what its errors say. A folder may be given by the case of an enum, which stands for its value. */
@@ -20,7 +22,7 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
      * @param  array<string, mixed>  $options  the arguments of its constructor, by name. A Selector in it reaches the check as a ClassMatcher
      * @param  string|null  $name  what an exemption calls this one, as `Rule:name`, when the check is on more than once. It is the identifier unless there is another
      * @param  list<BackedEnum|string>|null  $in  the only places it is about, as namespaces, classes or paths. Everywhere without it
-     * @param  list<BackedEnum|string>  $except  places it is not about
+     * @param  list<BackedEnum|string|HavingAttribute>  $except  places it is not about, and the classes that have an attribute are not about
      * @param  list<BackedEnum|string>  $mayMatchNothing  the places and class keys that may match nothing
      * @param  string|null  $identifier  that of its errors. Without it that is the name, or the class without `Rule`, as `loadedRelation` for LoadedRelationRule
      * @param  string|null  $tip  a line of advice under the message
@@ -41,7 +43,7 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
     ) {
         $in !== [] || throw new InvalidArgumentException("{$this->key()} is about nowhere. Name a place in `in`, or leave it out for everywhere.");
 
-        foreach ([...$in ?? [], ...$except, ...$mustExist] as $place) {
+        foreach ([...$in ?? [], ...$this->exceptNames(), ...$mustExist] as $place) {
             $name = $place instanceof BackedEnum ? (string) $place->value : $place;
             str_contains($name, '**') && throw new InvalidArgumentException("{$this->key()} has $name. ".Places::anyDepth);
         }
@@ -55,7 +57,19 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
     /** @return list<string> the namespaces, classes and paths of `in`, `except` and `mustExist`, for ratify to say which are not there */
     public function places(): array
     {
-        return self::named([...$this->in ?? [], ...$this->except, ...$this->mustExist], $this->mayMatchNothing);
+        return self::named([...$this->in ?? [], ...$this->exceptNames(), ...$this->mustExist], $this->mayMatchNothing);
+    }
+
+    /** @return list<BackedEnum|string> the places of `except`, without its selectors */
+    public function exceptNames(): array
+    {
+        return array_values(array_filter($this->except, fn (mixed $place): bool => ! $place instanceof HavingAttribute));
+    }
+
+    /** @return list<HavingAttribute> the selectors of `except`: the classes that have the attribute are not about */
+    public function exceptSelectors(): array
+    {
+        return array_values(array_filter($this->except, fn (mixed $place): bool => $place instanceof HavingAttribute));
     }
 
     /**
@@ -102,12 +116,28 @@ final readonly class PhpStanRule implements JsonSerializable, NamesPlaces, Selec
     /** @return array<string, mixed> all that is given, for the definition as JSON */
     public function settings(): array
     {
-        return [...array_filter(['tip' => $this->tip, 'in' => $this->in, 'except' => $this->except, 'identifier' => $this->identifier]), ...$this->options];
+        return [...array_filter(['tip' => $this->tip, 'in' => $this->in, 'except' => $this->exceptAsText(), 'identifier' => $this->identifier]), ...$this->options];
     }
 
     /** @return array<string, mixed> what it says, with what it leaves out as that, so that leaving out more shows as weaker */
     public function jsonSerialize(): array
     {
-        return [...$this->settings(), 'except' => new Exclusion($this->except), 'mayMatchNothing' => new Exclusion($this->mayMatchNothing), 'mustExist' => $this->mustExist];
+        return [...$this->settings(), 'except' => new Exclusion($this->exceptAsText()), 'mayMatchNothing' => new Exclusion($this->mayMatchNothing), 'mustExist' => $this->mustExist];
+    }
+
+    /**
+     * The places of `except`, and each selector as its text, so that a change to either shows in the definition.
+     *
+     * @return list<BackedEnum|string>
+     */
+    private function exceptAsText(): array
+    {
+        return [...$this->exceptNames(), ...array_map(self::attributeText(...), $this->exceptSelectors())];
+    }
+
+    /** What a selector of `except` is called where it has no class, and in the definition: the attribute it names. */
+    public static function attributeText(HavingAttribute $HavingAttribute): string
+    {
+        return 'attribute:'.implode(',', Closure::bind(fn (): array => $this->names, $HavingAttribute, HavingAttribute::class)());
     }
 }
